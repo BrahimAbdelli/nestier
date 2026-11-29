@@ -55,7 +55,7 @@ export function mockCategorySearchCriteriaFactory(
     take: 10,
     skip: 0,
     orders: {},
-    enumValidation: null,
+    enumValidation: [],
     ...overrides,
   };
 }

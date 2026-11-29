@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb';
 import { Body, Delete, Get, Inject, Param, Patch, Post, Put, Query, Type, UsePipes } from '@nestjs/common';
 import { ApiBody, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { AbstractValidationPipe } from '@shared/common/pipes';
@@ -13,7 +14,13 @@ import { BaseDtoMapperInterface } from '../../presentation/dtos/base-dto-mapper.
 import { BaseDto } from '../../presentation/dtos/dtos/base.dto';
 import { BaseControllerInterface } from './base-controller.interface';
 
-export function BaseController<D extends Base, B extends BaseDto, CreateDtoType, UpdateDtoType, FindAndSearchDto>(
+export function BaseController<
+  D extends Base,
+  B extends BaseDto,
+  CreateDtoType extends BaseDto,
+  UpdateDtoType extends BaseDto,
+  FindAndSearchDto extends BaseDto,
+>(
   CreateDto: Type<CreateDtoType>,
   UpdateDto: Type<UpdateDtoType>
 ): Type<BaseControllerInterface<D, B, CreateDtoType, UpdateDtoType, FindAndSearchDto>> {
@@ -29,9 +36,9 @@ export function BaseController<D extends Base, B extends BaseDto, CreateDtoType,
   class GenericsController<
     D extends Base,
     B extends BaseDto,
-    CreateDtoType,
-    UpdateDtoType,
-    FindAndSearchDto,
+    CreateDtoType extends BaseDto,
+    UpdateDtoType extends BaseDto,
+    FindAndSearchDto extends BaseDto,
   > implements BaseControllerInterface<D, B, CreateDtoType, UpdateDtoType, FindAndSearchDto> {
     protected readonly mapper: BaseDtoMapperInterface<D, B, CreateDtoType, UpdateDtoType, FindAndSearchDto>;
 
@@ -65,8 +72,8 @@ export function BaseController<D extends Base, B extends BaseDto, CreateDtoType,
       description: 'used to update an object inside our database',
       required: true,
     })
-    public async findOne(@Param(new ValidateObjectIdPipe('')) id): Promise<B> {
-      const domain: D = await this.service.findOneById(String(id));
+    public async findOne(@Param(new ValidateObjectIdPipe('')) id: ObjectId): Promise<B> {
+      const domain: D = await this.service.findOneById(id.toHexString());
       return this.mapper.domainToDto(domain);
     }
 
@@ -89,7 +96,7 @@ export function BaseController<D extends Base, B extends BaseDto, CreateDtoType,
       description: 'used to update an object inside our database',
       required: true,
     })
-    public async update(@Param(new ValidateObjectIdPipe('')) id, @Body() dto: UpdateDtoType): Promise<B> {
+    public async update(@Param(new ValidateObjectIdPipe('')) id: ObjectId, @Body() dto: UpdateDtoType): Promise<B> {
       const domain: D = this.mapper.updateDtoToDomain(dto);
       domain._id = id;
       const updatedDomain: D = await this.service.update(domain);
@@ -104,8 +111,8 @@ export function BaseController<D extends Base, B extends BaseDto, CreateDtoType,
       description: 'used to archive an object inside our database',
       required: true,
     })
-    public async archive(@Param(new ValidateObjectIdPipe('')) id): Promise<void> {
-      await this.service.softDelete(String(id), true);
+    public async archive(@Param(new ValidateObjectIdPipe('')) id: ObjectId): Promise<void> {
+      await this.service.softDelete(id.toHexString(), true);
     }
 
     @Patch('unarchive/:id')
@@ -116,8 +123,8 @@ export function BaseController<D extends Base, B extends BaseDto, CreateDtoType,
       description: 'used to unarchive an object inside our database',
       required: true,
     })
-    public async unarchive(@Param(new ValidateObjectIdPipe('')) id): Promise<void> {
-      await this.service.softDelete(String(id), false);
+    public async unarchive(@Param(new ValidateObjectIdPipe('')) id: ObjectId): Promise<void> {
+      await this.service.softDelete(id.toHexString(), false);
     }
 
     @Delete(':id')
@@ -128,8 +135,8 @@ export function BaseController<D extends Base, B extends BaseDto, CreateDtoType,
       description: 'used to delete an object inside our database',
       required: true,
     })
-    public delete(@Param(new ValidateObjectIdPipe('')) id): Promise<void> {
-      return this.service.delete(String(id));
+    public delete(@Param(new ValidateObjectIdPipe('')) id: ObjectId): Promise<void> {
+      return this.service.delete(id.toHexString());
     }
 
     @Delete()

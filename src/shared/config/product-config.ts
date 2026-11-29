@@ -1,10 +1,9 @@
 import { ConfigProductModel } from './models/config-product.model';
+import { requiredEnv } from './required-env';
 
 export function productConfig(): ConfigProductModel {
-  const restrictedWordsEnv: string = process.env.RESTRICTED_WORDS;
-
   return {
-    restrictedWords: restrictedWordsEnv
+    restrictedWords: requiredEnv('RESTRICTED_WORDS')
       .split(',')
       .map((word: string) => word.trim().toLowerCase())
       .filter((word: string) => word.length > 0),

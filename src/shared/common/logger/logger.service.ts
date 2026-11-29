@@ -1,5 +1,6 @@
 import { Injectable, LoggerService } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { inspect } from 'util';
 import * as TypeORM from 'typeorm';
 import * as winston from 'winston';
 import type * as Transport from 'winston-transport';
@@ -17,32 +18,32 @@ export class Logger implements LoggerService, LoggerInterface, TypeORM.Logger {
     this.logger = this.initializeWinstonLogger();
   }
 
-  public debug(message: any, ...optionalParams: any[]): void {
-    this.logger.debug(message, ...optionalParams);
+  public debug(message: unknown, ...optionalParams: unknown[]): void {
+    this.logger.debug(this.toLogMessage(message), ...optionalParams);
   }
 
-  public error(message: any, ...optionalParams: any[]): void {
-    const normalizedParams: any[] = this.normalizeErrorParameters(optionalParams);
-    this.logger.error(message, ...normalizedParams);
+  public error(message: unknown, ...optionalParams: unknown[]): void {
+    const normalizedParams: unknown[] = this.normalizeErrorParameters(optionalParams);
+    this.logger.error(this.toLogMessage(message), ...normalizedParams);
   }
 
-  public log(message: any, ...optionalParams: any[]): void {
-    this.logger.info(message, ...optionalParams);
+  public log(message: unknown, ...optionalParams: unknown[]): void {
+    this.logger.info(this.toLogMessage(message), ...optionalParams);
   }
 
-  public verbose(message: any, ...optionalParams: any[]): void {
-    this.logger.verbose(message, ...optionalParams);
+  public verbose(message: unknown, ...optionalParams: unknown[]): void {
+    this.logger.verbose(this.toLogMessage(message), ...optionalParams);
   }
 
-  public warn(message: any, ...optionalParams: any[]): void {
-    this.logger.warn(message, ...optionalParams);
+  public warn(message: unknown, ...optionalParams: unknown[]): void {
+    this.logger.warn(this.toLogMessage(message), ...optionalParams);
   }
 
-  public silly(message: string, ...optionalParams: any[]): void {
+  public silly(message: string, ...optionalParams: unknown[]): void {
     this.logger.silly(message, ...optionalParams);
   }
 
-  public alert(message: string, ...optionalParams: any[]): void {
+  public alert(message: string, ...optionalParams: unknown[]): void {
     this.logger.alert(message, ...optionalParams);
   }
 
@@ -99,13 +100,17 @@ export class Logger implements LoggerService, LoggerInterface, TypeORM.Logger {
     return winston.createLogger({ transports });
   }
 
-  private normalizeErrorParameters(optionalParams: any[]): any[] {
+  private toLogMessage(message: unknown): string {
+    return typeof message === 'string' ? message : inspect(message);
+  }
+
+  private normalizeErrorParameters(optionalParams: unknown[]): unknown[] {
     const hasParameters: boolean = Boolean(optionalParams?.length);
     const firstParamIsError: boolean = optionalParams[0] instanceof Error;
 
     if (hasParameters && firstParamIsError) {
       const errorObject: { error: Error } = { error: optionalParams[0] as Error };
-      const remainingParams: any[] = optionalParams.slice(1);
+      const remainingParams: unknown[] = optionalParams.slice(1);
       return [errorObject, ...remainingParams];
     }
 
@@ -117,9 +122,7 @@ export class Logger implements LoggerService, LoggerInterface, TypeORM.Logger {
   }
 
   private formatQueryWithParameters(query: string, parameters?: unknown[]): string {
-    const hasParameters: boolean = Boolean(parameters?.length);
-
-    if (!hasParameters) {
+    if (!parameters || parameters.length === 0) {
       return query;
     }
 

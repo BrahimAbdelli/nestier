@@ -127,8 +127,8 @@ describe('BaseService', () => {
       await service.create(newDomain);
 
       expect(newDomain.isDeleted).toBe(false);
-      expect(newDomain.userCreated).toBe(mockRequest.user._id);
-      expect(newDomain.userUpdated).toBe(mockRequest.user._id);
+      expect(newDomain.userCreated).toBe(mockRequest.user?._id);
+      expect(newDomain.userUpdated).toBe(mockRequest.user?._id);
       expect(mockRepository.create).toHaveBeenCalledWith(newDomain);
     });
 

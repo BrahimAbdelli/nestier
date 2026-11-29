@@ -23,7 +23,7 @@ export class ProductService extends BaseService<Product> {
     logger: Logger
   ) {
     super(baseRepository, request, logger);
-    this.productConfig = this.configService.get<ConfigProductModel>('product');
+    this.productConfig = this.configService.getOrThrow<ConfigProductModel>('product');
   }
 
   // Enhanced create method with business logic

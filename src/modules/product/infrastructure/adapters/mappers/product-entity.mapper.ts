@@ -19,14 +19,14 @@ export class ProductEntityMapper implements BaseEntityMapperInterface<ProductEnt
 
   public domainsToPersistences(source: Product[]): ProductEntity[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, Product, ProductEntity);
   }
 
   public persistencesToDomains(source: ProductEntity[]): Product[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, ProductEntity, Product);
   }

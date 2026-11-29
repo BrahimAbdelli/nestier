@@ -17,22 +17,22 @@ export class User extends Base {
   public lastname: string;
 
   @AutoMap()
-  public address: string;
+  public address?: string;
 
   @AutoMap()
-  public phone: string;
+  public phone?: string;
 
   @AutoMap(() => [String])
-  public roles: string[];
+  public roles?: string[];
 
   @AutoMap()
-  public image: string;
+  public image?: string;
 
   @AutoMap()
   public status: boolean;
 
   @AutoMap()
-  public about: string;
+  public about?: string;
 
   @AutoMap()
   public lastUpdateAt: Date;

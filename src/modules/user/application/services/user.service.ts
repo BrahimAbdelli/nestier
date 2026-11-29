@@ -13,6 +13,11 @@ import { isFieldUnique } from '@shared/common/utils/is-field-unique.utils';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { ObjectId } from 'mongodb';
+import {
+  AuthTokenPayload,
+  isResetPasswordTokenPayload,
+  ResetPasswordTokenPayload,
+} from '../../domain/value-objects/auth-token-payload';
 import { IGetUserAuthInfoRequest } from '../../domain/value-objects/user-request.interface';
 import { Repository } from 'typeorm';
 import { BaseService } from '../../../../modules/base/application/services/base.service';
@@ -40,7 +45,7 @@ export class UserService extends BaseService<User> {
     logger: Logger
   ) {
     super(userRepository, request, logger);
-    this.authConfig = configService.get<ConfigAuthModel>('auth');
+    this.authConfig = configService.getOrThrow<ConfigAuthModel>('auth');
   }
 
   // Enhanced create method with business logic
@@ -55,11 +60,12 @@ export class UserService extends BaseService<User> {
 
   // Enhanced update method with business logic
   public async update(domain: User): Promise<User> {
-    this.assertIsAccountOwner(domain._id.toString());
+    const id: string = this.idOf(domain);
+    this.assertIsAccountOwner(id);
     // Apply domain validation and business rules
     domain.validate();
     domain.applyBusinessRules();
-    await this.checkIfUsernameAndEmailAreUniqueAndIfUserExists(domain);
+    await this.checkIfUsernameAndEmailAreUniqueAndIfUserExists(domain, id);
     return super.update(domain);
   }
 
@@ -69,7 +75,7 @@ export class UserService extends BaseService<User> {
 
   public async login(loginUser: UserLogin): Promise<User> {
     const connectedUser: User = await this.loginAndPasswordManagement(loginUser);
-    const token: string = await this.generateJWT(connectedUser);
+    const token: string = this.generateJWT(connectedUser);
     connectedUser.token = token;
     return connectedUser;
   }
@@ -85,7 +91,6 @@ export class UserService extends BaseService<User> {
       user = await this.userRepository.save(user);
     }
 
-    delete user.password;
     return user;
   }
 
@@ -95,13 +100,17 @@ export class UserService extends BaseService<User> {
     user.resetPasswordToken = resetPasswordToken;
     await this.userRepository.save(user);
 
-    await this.sendPasswordResetEmail(user);
+    await this.sendPasswordResetEmail(user, resetPasswordToken);
     return user;
   }
 
   public async updateNewPassword(updateNewPassword: UserUpdatePassword): Promise<User> {
     try {
-      const { email, username } = jwt.verify(updateNewPassword.token, this.authConfig.secret);
+      const payload: string | jwt.JwtPayload = jwt.verify(updateNewPassword.token, this.authConfig.secret);
+      if (!isResetPasswordTokenPayload(payload)) {
+        throw new ApplicationException(UserErrors.USER_INVALID_RESET_TOKEN());
+      }
+      const { email, username } = payload;
       const user: User = await this.findByEmail(email);
       this.validateResetPasswordToken(user, email, username, updateNewPassword.token);
       user.password = updateNewPassword.password;
@@ -126,7 +135,7 @@ export class UserService extends BaseService<User> {
 
   public async archive(id: ObjectId): Promise<void> {
     this.assertIsAccountOwner(id.toHexString());
-    const user: User = await this.userRepository.findOneById(id.toHexString());
+    const user: User | null = await this.userRepository.findOneById(id.toHexString());
     if (!user) {
       this.logger.error('User not found', { id });
       throw new ApplicationException(UserErrors.USER_NOT_FOUND(id.toString()));
@@ -141,7 +150,7 @@ export class UserService extends BaseService<User> {
   }
 
   public async unarchive(id: ObjectId): Promise<void> {
-    const user: User = await this.userRepository.findOneById(id.toHexString());
+    const user: User | null = await this.userRepository.findOneById(id.toHexString());
     if (!user) {
       this.logger.error('User not found', { id });
       throw new ApplicationException(UserErrors.USER_NOT_FOUND(id.toString()));
@@ -156,7 +165,7 @@ export class UserService extends BaseService<User> {
   }
 
   public async findByEmail(email: string): Promise<User> {
-    const user: User = await this.userRepository.findByEmail(email);
+    const user: User | null = await this.userRepository.findByEmail(email);
     if (!user) {
       this.logger.error('User not found', { email });
       throw new ApplicationException(UserErrors.USER_NOT_FOUND(email));
@@ -165,7 +174,7 @@ export class UserService extends BaseService<User> {
   }
 
   public async findByUsername(username: string): Promise<User> {
-    const user: User = await this.userRepository.findByUsername(username);
+    const user: User | null = await this.userRepository.findByUsername(username);
     if (!user) {
       this.logger.error('User not found', { username });
       throw new ApplicationException(UserErrors.USER_NOT_FOUND(username));
@@ -178,48 +187,46 @@ export class UserService extends BaseService<User> {
     await isFieldUnique(this.userEntityRepository, { email: domain.email });
   }
 
-  private async checkIfUsernameAndEmailAreUniqueAndIfUserExists(domain: User): Promise<void> {
-    await findByField(this.userEntityRepository, { id: domain._id.toString() }, true);
-    await isFieldUnique(this.userEntityRepository, { username: domain.username }, domain._id.toString());
-    await isFieldUnique(this.userEntityRepository, { email: domain.email }, domain._id.toString());
+  private async checkIfUsernameAndEmailAreUniqueAndIfUserExists(domain: User, id: string): Promise<void> {
+    await findByField(this.userEntityRepository, { id }, true);
+    await isFieldUnique(this.userEntityRepository, { username: domain.username }, id);
+    await isFieldUnique(this.userEntityRepository, { email: domain.email }, id);
   }
 
-  private generateJWT(user: User): Promise<string> {
-    return jwt.sign(
-      {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-        roles: user.roles,
-      },
-      this.authConfig.secret,
-      { expiresIn: this.authConfig.tokenExpiration }
-    );
+  private generateJWT(user: User): string {
+    const payload: AuthTokenPayload = {
+      id: this.idOf(user),
+      username: user.username,
+      email: user.email,
+      roles: user.roles ?? [],
+    };
+    return jwt.sign(payload, this.authConfig.secret, { expiresIn: this.authConfig.tokenExpiration });
   }
 
   private generateResetPasswordJWT(user: User): string {
-    return jwt.sign(
-      {
-        email: user.email,
-        username: user.username,
-      },
-      this.authConfig.secret,
-      { expiresIn: this.authConfig.resetPasswordExpiration || '24h' }
-    );
+    const payload: ResetPasswordTokenPayload = { email: user.email, username: user.username };
+    return jwt.sign(payload, this.authConfig.secret, { expiresIn: this.authConfig.resetPasswordExpiration });
   }
 
-  private async sendPasswordResetEmail(user: User): Promise<void> {
-    const context: UserResetPasswordRequestContext = this.userResetPasswordRequestContextService.getRequestContext(
-      user.resetPasswordToken
-    );
+  private async sendPasswordResetEmail(user: User, resetPasswordToken: string): Promise<void> {
+    const context: UserResetPasswordRequestContext =
+      this.userResetPasswordRequestContextService.getRequestContext(resetPasswordToken);
 
     const request: SendPasswordResetEmailRequest = SendPasswordResetEmailRequest.create()
       .withUser(user)
-      .withResetToken(user.resetPasswordToken)
+      .withResetToken(resetPasswordToken)
       .withContext(context)
       .build();
 
     await this.sendPasswordResetEmailUseCase.execute(request);
+  }
+
+  private idOf(user: User): string {
+    if (!user._id) {
+      this.logger.error('User has no _id');
+      throw new ApplicationException(UserErrors.USER_NOT_FOUND(''));
+    }
+    return user._id.toString();
   }
 
   private assertIsAccountOwner(userId: string): void {

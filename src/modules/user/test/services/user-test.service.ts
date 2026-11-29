@@ -6,6 +6,7 @@ import { CreateUserDto } from '../../presentation/dtos/create-user.dto';
 import { UserTestInterface } from '../interfaces/user-test.interface';
 import { mockUserArrayFactory, mockUserFactory } from '../mocks/user.mock';
 import { ObjectId } from 'mongodb';
+import { isNamespaceNotFoundError } from '@shared/common/utils/is-namespace-not-found-error.utils';
 // Note: In real implementation, password should be hashed
 // For testing purposes, we'll use plain text passwords
 
@@ -22,12 +23,12 @@ export class UserTestService implements UserTestInterface {
     try {
       await this.userRepository.clear();
       this.logger.log('Users collection cleared successfully');
-    } catch (error: any) {
-      if ((error.name === 'MongoError' || error.name === 'MongoServerError') && error.code === 26) {
+    } catch (error: unknown) {
+      if (isNamespaceNotFoundError(error)) {
         this.logger.logQueryError('Collection does not exist. Unable to clear.', error.message);
         return;
       }
-      this.logger.logQueryError('An error occurred:', error.toString());
+      this.logger.logQueryError('An error occurred:', String(error));
     }
   }
 
@@ -80,7 +81,7 @@ export class UserTestService implements UserTestInterface {
         this.logger.logQuery('Test users cleaned up successfully');
         this.testUsers = [];
       } catch (error: unknown) {
-        this.logger.logQueryError('Failed to cleanup test users:', error.toString());
+        this.logger.logQueryError('Failed to cleanup test users:', String(error));
       }
     }
   }

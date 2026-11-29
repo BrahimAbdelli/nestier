@@ -66,9 +66,7 @@ export class ProductModule implements NestModule {
   public configure(consumer: MiddlewareConsumer): void {
     consumer
       .apply(AuthMiddleware)
-      //We should append the 'api' from the global prefix because nest still
-      //doesn't take it in consideration when excluding
-      .exclude({ path: 'api/products/search', method: RequestMethod.GET })
+      .exclude({ path: 'products/search', method: RequestMethod.GET })
       .forRoutes(
         { path: 'products/{*path}', method: RequestMethod.DELETE },
         { path: 'products/{*path}', method: RequestMethod.PUT },

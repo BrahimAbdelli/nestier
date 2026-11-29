@@ -20,7 +20,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx: HttpArgumentsHost = host.switchToHttp();
-    const response: Response<any, Record<string, any>> = ctx.getResponse<Response>();
+    const response: Response = ctx.getResponse<Response>();
     const request: Request = ctx.getRequest<Request>();
 
     let httpException: HttpException;
@@ -41,11 +41,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     }
 
     const status: number = httpException.getStatus();
-    const exceptionResponse: any = httpException.getResponse();
+    const exceptionResponse: string | object = httpException.getResponse();
 
     this.logError(exception, request, status);
 
-    const responseBody: any =
+    const responseBody: Record<string, unknown> =
       typeof exceptionResponse === 'object' && exceptionResponse !== null
         ? { ...exceptionResponse, path: request.url, method: request.method }
         : {

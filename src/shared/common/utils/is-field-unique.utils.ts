@@ -1,6 +1,7 @@
 import { FindOptionsWhere, ObjectLiteral, Repository } from 'typeorm';
 import { BaseErrors } from '../error-handling/domain/errors/base.errors';
 import { ApplicationException } from '../error-handling/domain/exceptions/application.exception';
+import { escapeRegExp } from './escape-regexp.utils';
 
 /**
  * Check if the given field is unique
@@ -9,13 +10,19 @@ import { ApplicationException } from '../error-handling/domain/exceptions/applic
  * @example {_id : "645ead8b586d13a6932d46dd" }
  * @throws ApplicationException if field is not unique
  */
-export async function isFieldUnique<T>(repository: Repository<T>, field: object, id?: string): Promise<void> {
+export async function isFieldUnique<T extends ObjectLiteral>(
+  repository: Repository<T>,
+  field: object,
+  id?: string
+): Promise<void> {
   const fieldKey: string = Object.keys(field)[0];
   const fieldValue: unknown = Object.values(field)[0];
   const comparableValue: string = toComparableString(fieldValue);
 
-  const condition: FindOptionsWhere<T> = { [fieldKey]: new RegExp(`^${comparableValue}$`, 'i') } as FindOptionsWhere<T>;
-  const entity: ObjectLiteral = await repository.findOne({ where: condition });
+  const condition: FindOptionsWhere<T> = {
+    [fieldKey]: new RegExp(`^${escapeRegExp(comparableValue)}$`, 'i'),
+  } as FindOptionsWhere<T>;
+  const entity: T | null = await repository.findOne({ where: condition });
   const isUnique: boolean = resolveFieldUniqueness(entity, fieldKey, comparableValue, id);
 
   if (!isUnique) {
@@ -23,7 +30,12 @@ export async function isFieldUnique<T>(repository: Repository<T>, field: object,
   }
 }
 
-function resolveFieldUniqueness(entity: ObjectLiteral, fieldKey: string, expectedValue: string, id?: string): boolean {
+function resolveFieldUniqueness(
+  entity: ObjectLiteral | null,
+  fieldKey: string,
+  expectedValue: string,
+  id?: string
+): boolean {
   if (!id) {
     return !entity;
   }

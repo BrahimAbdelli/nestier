@@ -6,7 +6,7 @@ import { HttpStatus } from '@nestjs/common';
  * Exception thrown when a use case fails
  */
 export class UseCaseException extends ApplicationException {
-  constructor(useCaseName: string, message: string, context?: Record<string, any>) {
+  constructor(useCaseName: string, message: string, context?: Record<string, unknown>) {
     const error: ApplicationError = {
       code: 'USE_CASE_ERROR',
       status: HttpStatus.INTERNAL_SERVER_ERROR,

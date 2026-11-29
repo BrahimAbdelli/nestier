@@ -1,7 +1,7 @@
-export interface TestDataGeneratorInterface {
+export interface TestDataGeneratorInterface<T> {
   // Product generation
-  generateProduct(overrides?: Partial<any>): any;
-  generateProducts(count: number, overrides?: Partial<any>): any[];
+  generateProduct(overrides?: Partial<T>): T;
+  generateProducts(count: number, overrides?: Partial<T>): T[];
 
   // Data cleanup
   cleanupGeneratedData(): void;

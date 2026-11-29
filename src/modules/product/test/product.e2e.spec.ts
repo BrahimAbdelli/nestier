@@ -2,6 +2,7 @@ import { HttpStatus, INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { PaginationConstants } from '@shared/common/constants/pagination.enum';
 import { Logger } from '@shared/common/logger/logger.service';
 import { QueryDto } from '@shared/common/search/dtos/query.dto';
 import { SearchResponseDto } from '@shared/common/search/dtos/search-response.dto';
@@ -98,6 +99,17 @@ describe('Product E2E', () => {
   });
 
   describe('GET /products/search', () => {
+    it('200 OK - should be reachable without a token (public route)', async () => {
+      await request(app.getHttpServer())
+        .get('/products/search')
+        .send({
+          attributes: [{ key: 'name', value: 'Anything', comparator: ComparatorEnum.LIKE }],
+          type: ComparisonTypeEnum.AND,
+          isPaginable: false,
+        })
+        .expect(HttpStatus.OK);
+    });
+
     it('200 OK - should return products matching search criteria', async () => {
       const createProductDto: CreateProductDto = mockProductFactory({
         name: 'Test Search Product',
@@ -179,6 +191,42 @@ describe('Product E2E', () => {
         )
       ).toBe(true);
     });
+
+    it('400 BAD REQUEST - should reject a Mongo operator key such as $where', async () => {
+      const response: SupertestResponse = await request(app.getHttpServer())
+        .get('/products/search')
+        .send({
+          attributes: [{ key: '$where', value: 'sleep(1000) || true', comparator: ComparatorEnum.EQUALS }],
+          isPaginable: false,
+        })
+        .expect(HttpStatus.BAD_REQUEST);
+
+      expect(Object.values(response.body.errors)).toContain('key must be a field name');
+    });
+
+    it('400 BAD REQUEST - should reject an operator object as value ({ $ne: null })', async () => {
+      const response: SupertestResponse = await request(app.getHttpServer())
+        .get('/products/search')
+        .send({
+          attributes: [{ key: 'name', value: { $ne: null }, comparator: ComparatorEnum.EQUALS }],
+          isPaginable: false,
+        })
+        .expect(HttpStatus.BAD_REQUEST);
+
+      expect(Object.values(response.body.errors)).toContain('value must be a string, a number, a boolean or null');
+    });
+
+    it('400 BAD REQUEST - should reject a negative skip instead of failing in Mongo', async () => {
+      await request(app.getHttpServer())
+        .get('/products/search')
+        .send({
+          attributes: [{ key: 'name', value: 'Test', comparator: ComparatorEnum.LIKE }],
+          isPaginable: true,
+          take: 5,
+          skip: -1,
+        })
+        .expect(HttpStatus.BAD_REQUEST);
+    });
   });
 
   describe('GET /products/paginate', () => {
@@ -196,6 +244,15 @@ describe('Product E2E', () => {
       expect(searchResponseProducts).toHaveProperty('count');
       expect(searchResponseProducts.count).toBe(4);
       expect(searchResponseProducts.data.length).toBeLessThanOrEqual(take);
+    });
+
+    it('200 OK - should fall back to the defaults on negative or non-numeric params', async () => {
+      const response: SupertestResponse = await request(app.getHttpServer())
+        .get('/products/paginate?take=-3&skip=abc')
+        .set('Authorization', `Bearer ${testToken}`)
+        .expect(HttpStatus.OK);
+
+      expect(response.body.data.length).toBeLessThanOrEqual(PaginationConstants.DEFAULT_TAKE);
     });
   });
 
@@ -220,7 +277,7 @@ describe('Product E2E', () => {
     });
 
     it('400 BAD REQUEST - should reject product with missing required fields', async () => {
-      const invalidProduct: any = { price: 100 };
+      const invalidProduct: Partial<CreateProductDto> = { price: 100 };
 
       const response: SupertestResponse = await request(app.getHttpServer())
         .post('/products')
@@ -516,7 +573,7 @@ describe('Product E2E', () => {
   });
 
   async function createTestUser(): Promise<void> {
-    const existingUser: UserEntity = await userRepository.findOne({ where: { email: 'test@maildrop.com' } });
+    const existingUser: UserEntity | null = await userRepository.findOne({ where: { email: 'test@maildrop.com' } });
     if (!existingUser) {
       const testUser: UserEntity = new UserEntity({
         _id: testUserId,
@@ -565,7 +622,7 @@ describe('Product E2E', () => {
       .send(productData)
       .expect(HttpStatus.CREATED);
 
-    const createdProduct: ProductEntity = await productRepository.findOne({ where: { name: productData.name } });
+    const createdProduct: ProductEntity = await productRepository.findOneOrFail({ where: { name: productData.name } });
     expect(createdProduct).toBeDefined();
     return createdProduct;
   }

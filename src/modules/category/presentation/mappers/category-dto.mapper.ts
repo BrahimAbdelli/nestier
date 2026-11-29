@@ -22,7 +22,7 @@ export class CategoryDtoMapper implements BaseDtoMapperInterface<
 
   public domainsToFindAndSearchDtos(source: Category[]): FindAndSearchCategoryResponseDto[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, Category, FindAndSearchCategoryResponseDto);
   }
@@ -44,14 +44,14 @@ export class CategoryDtoMapper implements BaseDtoMapperInterface<
 
   public domainsToDtos(source: Category[]): CategoryDto[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, Category, CategoryDto);
   }
 
   public dtosToDomains(source: CategoryDto[]): Category[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, CategoryDto, Category);
   }
@@ -81,9 +81,9 @@ export class CategoryDtoMapper implements BaseDtoMapperInterface<
     return query;
   }
 
-  public domainsToQueries(source: Category[]): any[] {
+  public domainsToQueries(source: Category[]): object[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, Category, Object);
   }

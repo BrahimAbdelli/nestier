@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb';
-import { ValidateObjectIdPipe } from '../validate-object-id.pipe';
+import { RouteParams, ValidateObjectIdPipe } from '../validate-object-id.pipe';
 
 describe('ValidateObjectIdPipe', () => {
   let pipe: ValidateObjectIdPipe;
@@ -26,13 +26,13 @@ describe('ValidateObjectIdPipe', () => {
     });
 
     it('should reject missing params object', () => {
-      expect(() => pipe.transform(null)).toThrow();
-      expect(() => pipe.transform(undefined)).toThrow();
+      expect(() => pipe.transform(null as unknown as RouteParams)).toThrow();
+      expect(() => pipe.transform(undefined as unknown as RouteParams)).toThrow();
     });
 
     it('should reject missing id property', () => {
       expect(() => pipe.transform({})).toThrow();
-      expect(() => pipe.transform({ id: null })).toThrow();
+      expect(() => pipe.transform({ id: null } as unknown as RouteParams)).toThrow();
       expect(() => pipe.transform({ id: undefined })).toThrow();
     });
 

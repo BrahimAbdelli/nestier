@@ -11,5 +11,5 @@ export class Attribute {
   comparator: ComparatorEnum;
 
   @AutoMap()
-  value: any;
+  value: unknown;
 }

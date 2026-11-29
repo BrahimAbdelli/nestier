@@ -19,24 +19,24 @@ export class TypeOrmUserRepository extends TypeOrmBaseRepository<UserEntity, Use
     super(repository, mapper, logger);
   }
 
-  public async findByEmail(email: string): Promise<User> {
-    const userEntity: UserEntity = await this.repository.findOne({
+  public async findByEmail(email: string): Promise<User | null> {
+    const userEntity: UserEntity | null = await this.repository.findOne({
       where: {
         email,
         isDeleted: false,
       },
     });
-    return this.baseEntityMapper.persistenceToDomain(userEntity);
+    return userEntity ? this.baseEntityMapper.persistenceToDomain(userEntity) : null;
   }
 
-  public async findByUsername(username: string): Promise<User> {
-    const userEntity: UserEntity = await this.repository.findOne({
+  public async findByUsername(username: string): Promise<User | null> {
+    const userEntity: UserEntity | null = await this.repository.findOne({
       where: {
         username,
         isDeleted: false,
       },
     });
-    return this.baseEntityMapper.persistenceToDomain(userEntity);
+    return userEntity ? this.baseEntityMapper.persistenceToDomain(userEntity) : null;
   }
 
   public async findActiveUsers(): Promise<User[]> {

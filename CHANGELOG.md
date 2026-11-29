@@ -20,15 +20,33 @@
 - `PUT /users/user/:id` and `PATCH /users/archive/:id`: users can only modify their own account (403 `USER_NOT_ACCOUNT_OWNER` otherwise)
 - `PATCH /users/archive/:id` and `PATCH /users/unarchive/:id` now require authentication (were reachable without a token)
 
+### Changed (typing)
+- `noImplicitAny` and `strictNullChecks` enabled (`strictPropertyInitialization` stays off: DTOs/entities are filled by class-transformer, TypeORM and AutoMapper)
+- No explicit `any` left (ESLint 109 warnings → 0); `@types/jsonwebtoken`, `@types/compression`, `@types/serve-favicon` added
+- JWT payloads typed and checked at runtime (`isAuthTokenPayload` / `isResetPasswordTokenPayload`); `req.user._id` is now a real `ObjectId` (was the JWT string), `req.user` is optional
+- Durations (`TOKEN_EXPIRATION`, `RESET_PASSWORD_EXPIRATION`) and `MAILJET_VERSION` typed and format-validated at startup
+- Config loaders use `requiredEnv()` (clear error naming the missing variable); services use `configService.getOrThrow()`
+- Repository lookups return `D | null`; array mappers return `[]` instead of `undefined`; base mapper placeholders throw instead of returning `null`
+- `TestAppModule` registers the production `ValidationPipe` so E2E tests exercise the same validation as the running app
+
 ### Fixed (pre-existing)
+- Global `ValidationPipe` turned `{ id }` route params into `ObjectId` → `PUT /users/user/:id`, `PATCH /users/archive/:id` (and every typed `:id` route) answered 500 in production; pipes now only validate classes that carry class-validator rules
+- Search returned 400 when `orders` was empty or absent, and rejected the `1`/`-1` directions its type allows
+- Unescaped user input in `RegExp` (`isFieldUnique`, `findByField`, search `LIKE`): `(` caused a 500, `.` matched any character (e.g. `john.doe@…` reported as a duplicate of `johnxdoe@…`)
+- `GET /products/search` required a token: the middleware exclusion still carried the `api/` prefix, which NestJS 12 now applies itself
+- NoSQL injection in search: `key` could be a Mongo operator (`$where` ran server-side JavaScript) and an `EQUALS` `value` could be an operator object (`{ "$ne": null }`, `{ "$regex": … }`); `key` must now be a field path and `value` a string, number, boolean or null
+- Negative `skip`/`take` reached Mongo and answered 500: search rejects them with 400, `/paginate` falls back to the defaults
+- `TOKEN_EXPIRATION` / `RESET_PASSWORD_EXPIRATION` are checked at startup with the same grammar as `ms` (used by jsonwebtoken)
+- Optional `take`/`skip` query params were rejected with 400 "No data submitted" (empty-value check now limited to the body)
 - `npm run build` emitted nothing after `prebuild` wiped `dist/` (stale root `tsconfig.build.tsbuildinfo`); build info now lives in `dist/` and `*.tsbuildinfo` is git-ignored
 - `node dist/main` crashed with `compression is not a function`: default imports for `compression` and `serve-favicon`
 
 ### Verified
-- Unit tests: 127/127
-- E2E tests: 90/90
+- Unit tests: 131/131
+- E2E tests: 102/102
 - `npm run build` emits the full `dist/`; `node dist/main` boots on Node 22.14 (Swagger `/docs` 200, routes + auth middleware OK)
-- ESLint: 0 errors (109 warnings, unchanged); Prettier check clean
+- ESLint: 0 errors, 0 warnings; Prettier check clean; `tsc` clean with `noImplicitAny` + `strictNullChecks`
+- Live scenario against `node dist/main`: 42/42 requests (auth, ownership, users, categories, products, search, pagination)
 
 ## [2.0.4] - 2026-09-26
 

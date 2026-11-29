@@ -6,6 +6,7 @@ import { ProductEntity } from '../../infrastructure/entities/product.entity';
 import { CreateProductDto } from '../../presentation/dtos/create-product.dto';
 import { ProductTestInterface } from '../interfaces/product-test.interface';
 import { mockProductArrayFactory, mockProductFactory } from '../mocks/product.mock';
+import { isNamespaceNotFoundError } from '@shared/common/utils/is-namespace-not-found-error.utils';
 
 @Injectable()
 export class ProductTestService implements ProductTestInterface {
@@ -20,12 +21,12 @@ export class ProductTestService implements ProductTestInterface {
     try {
       await this.productRepository.clear();
       this.logger.log('Products collection cleared successfully');
-    } catch (error: any) {
-      if ((error.name === 'MongoError' || error.name === 'MongoServerError') && error.code === 26) {
+    } catch (error: unknown) {
+      if (isNamespaceNotFoundError(error)) {
         this.logger.logQueryError('Collection does not exist. Unable to clear.', error.message);
         return;
       }
-      this.logger.logQueryError('An error occurred:', error.toString());
+      this.logger.logQueryError('An error occurred:', String(error));
     }
   }
 

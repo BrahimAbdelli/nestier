@@ -13,7 +13,7 @@ export class UserResetPasswordRequestContextService {
     @Inject(REQUEST) private readonly request: IGetUserAuthInfoRequest,
     private readonly configService: ConfigService
   ) {
-    this.authConfig = configService.get<ConfigAuthModel>('auth');
+    this.authConfig = configService.getOrThrow<ConfigAuthModel>('auth');
   }
 
   public getRequestContext(resetToken?: string): UserResetPasswordRequestContext {

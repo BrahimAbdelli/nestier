@@ -19,14 +19,14 @@ export class CategoryEntityMapper implements BaseEntityMapperInterface<CategoryE
 
   public domainsToPersistences(source: Category[]): CategoryEntity[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, Category, CategoryEntity);
   }
 
   public persistencesToDomains(source: CategoryEntity[]): Category[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, CategoryEntity, Category);
   }

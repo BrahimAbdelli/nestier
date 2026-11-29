@@ -6,16 +6,18 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsObject,
   IsOptional,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { EntityFieldsNames } from '../../types/entity-fields-names.type';
 import { AttributeDto } from './attribute.dto';
 import { ComparisonTypeEnum } from '../enums/comparison.enum';
-import { OrderEnum } from '../enums/order.enum';
+import { ORDER_DIRECTIONS, OrderDirection } from '../enums/order.enum';
 
 export class QueryDto<T> {
   @ApiProperty()
@@ -30,12 +32,14 @@ export class QueryDto<T> {
   @ApiProperty()
   @IsOptional()
   @IsInt()
+  @Min(0)
   @AutoMap()
   take: number;
 
   @ApiProperty()
   @IsOptional()
   @IsInt()
+  @Min(0)
   @AutoMap()
   skip: number;
 
@@ -50,7 +54,7 @@ export class QueryDto<T> {
   @IsObject()
   @AutoMap()
   orders: {
-    [P in EntityFieldsNames<T>]?: OrderEnum.ASC | OrderEnum.DESC | 1 | -1;
+    [P in EntityFieldsNames<T>]?: OrderDirection;
   };
 
   @ApiProperty()
@@ -59,14 +63,8 @@ export class QueryDto<T> {
   @AutoMap()
   isPaginable: boolean;
 
-  @IsEnum(OrderEnum, { each: true })
-  get enumValidation(): OrderEnum[] {
-    if (this.orders) {
-      const values = Object.values(this.orders) as OrderEnum[];
-      if (values.length > 0) {
-        return values;
-      }
-    }
-    return null;
+  @IsIn(ORDER_DIRECTIONS, { each: true })
+  get enumValidation(): OrderDirection[] {
+    return this.orders ? Object.values(this.orders) : [];
   }
 }

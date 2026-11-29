@@ -6,6 +6,7 @@ import { CreateCategoryDto } from '../../presentation/dtos/create-category.dto';
 import { CategoryTestInterface } from '../interfaces/category-test.interface';
 import { mockCategoryArrayFactory, mockCategoryFactory } from '../mocks/category.mock';
 import { ObjectId } from 'mongodb';
+import { isNamespaceNotFoundError } from '@shared/common/utils/is-namespace-not-found-error.utils';
 
 @Injectable()
 export class CategoryTestService implements CategoryTestInterface {
@@ -20,12 +21,12 @@ export class CategoryTestService implements CategoryTestInterface {
     try {
       await this.categoryRepository.clear();
       this.logger.log('Categories collection cleared successfully');
-    } catch (error: any) {
-      if ((error.name === 'MongoError' || error.name === 'MongoServerError') && error.code === 26) {
+    } catch (error: unknown) {
+      if (isNamespaceNotFoundError(error)) {
         this.logger.logQueryError('Collection does not exist. Unable to clear.', error.message);
         return;
       }
-      this.logger.logQueryError('An error occurred:', error.toString());
+      this.logger.logQueryError('An error occurred:', String(error));
     }
   }
 
@@ -72,7 +73,7 @@ export class CategoryTestService implements CategoryTestInterface {
         this.logger.logQuery('Test categories cleaned up successfully');
         this.testCategories = [];
       } catch (error: unknown) {
-        this.logger.logQueryError('Failed to cleanup test categories:', error.toString());
+        this.logger.logQueryError('Failed to cleanup test categories:', String(error));
       }
     }
   }

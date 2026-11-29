@@ -10,22 +10,27 @@ export abstract class BaseEntityMapperInterface<E extends BaseEntity, D extends 
   public abstract persistencesToDomains(source: E[]): D[];
 }
 
+// Placeholder registered by BaseModule; every feature module provides its own concrete mapper.
 export class BaseEntityMapper implements BaseEntityMapperInterface<BaseEntity, Base> {
   constructor(@InjectMapper() protected readonly classMapper: Mapper) {}
 
-  public domainToPersistence(source: Base): BaseEntity {
-    return null;
+  public domainToPersistence(_source: Base): BaseEntity {
+    throw notImplemented('domainToPersistence');
   }
 
-  public persistenceToDomain(source: BaseEntity): Base {
-    return null;
+  public persistenceToDomain(_source: BaseEntity): Base {
+    throw notImplemented('persistenceToDomain');
   }
 
-  public domainsToPersistences(source: Base[]): BaseEntity[] {
-    if (!source) return undefined;
+  public domainsToPersistences(_source: Base[]): BaseEntity[] {
+    throw notImplemented('domainsToPersistences');
   }
 
-  public persistencesToDomains(source: BaseEntity[]): Base[] {
-    if (!source) return undefined;
+  public persistencesToDomains(_source: BaseEntity[]): Base[] {
+    throw notImplemented('persistencesToDomains');
   }
+}
+
+function notImplemented(method: string): Error {
+  return new Error(`BaseEntityMapper.${method} is a placeholder: provide a concrete mapper for this module.`);
 }

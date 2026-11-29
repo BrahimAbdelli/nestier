@@ -1,6 +1,7 @@
 import { ArgumentMetadata, BadRequestException } from '@nestjs/common';
 import { IsNotEmpty, IsString, MinLength, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ObjectId } from 'mongodb';
 import { ValidationPipe } from '../validation.pipe';
 
 class SimpleDto {
@@ -44,7 +45,7 @@ describe('ValidationPipe', () => {
       const metadata: ArgumentMetadata = { type: 'body', metatype: SimpleDto, data: '' };
       const validData: object = { name: 'test', value: 'data', code: 'abc' };
 
-      const result: object = await pipe.transform(validData, metadata);
+      const result: unknown = await pipe.transform(validData, metadata);
 
       expect(result).toEqual(validData);
     });
@@ -55,6 +56,12 @@ describe('ValidationPipe', () => {
       await expect(pipe.transform(null, metadata)).rejects.toThrow(BadRequestException);
       await expect(pipe.transform(null, metadata)).rejects.toThrow('No data submitted');
       await expect(pipe.transform(undefined, metadata)).rejects.toThrow(BadRequestException);
+    });
+
+    it('should let an absent optional query param through', async () => {
+      const metadata: ArgumentMetadata = { type: 'query', metatype: Number, data: 'take' };
+
+      await expect(pipe.transform(undefined, metadata)).resolves.toBeUndefined();
     });
 
     it('should reject missing required fields', async () => {
@@ -92,7 +99,7 @@ describe('ValidationPipe', () => {
       const metadata: ArgumentMetadata = { type: 'body', metatype: ParentDto, data: '' };
       const validNested: object = { name: 'parent', child: { field: 'value' } };
 
-      const result: object = await pipe.transform(validNested, metadata);
+      const result: unknown = await pipe.transform(validNested, metadata);
 
       expect(result).toEqual(validNested);
     });
@@ -109,6 +116,13 @@ describe('ValidationPipe', () => {
       const extraFields: object = { name: 'test', value: 'data', code: 'abc', extra: 'not allowed' };
 
       await expect(pipe.transform(extraFields, metadata)).rejects.toThrow();
+    });
+
+    it('should leave a param typed with a rule-less class (ObjectId) to its own pipe', async () => {
+      const routeParams: object = { id: '645ead8b586d13a6932d46dd' };
+      const metadata: ArgumentMetadata = { type: 'param', metatype: ObjectId, data: '' };
+
+      await expect(pipe.transform(routeParams, metadata)).resolves.toBe(routeParams);
     });
   });
 });
