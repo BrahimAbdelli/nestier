@@ -38,7 +38,7 @@ export class UserEntity extends BaseEntity {
   @Column()
   public phone: string;
 
-  @AutoMap()
+  @AutoMap(() => [String])
   @Column()
   public roles: string[];
 

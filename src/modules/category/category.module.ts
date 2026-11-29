@@ -1,6 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
-import { EntityClassOrSchema } from '@nestjs/typeorm/dist/interfaces/entity-class-or-schema.type';
+import { EntityClassOrSchema } from '@shared/common/types/entity-class-or-schema.type';
 import { Logger } from '@shared/common/logger/logger.service';
 import { LoggerModule } from '@shared/common/logger/logger.module';
 import { Repository } from 'typeorm';

@@ -1,6 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
-import { EntityClassOrSchema } from '@nestjs/typeorm/dist/interfaces/entity-class-or-schema.type';
+import { EntityClassOrSchema } from '@shared/common/types/entity-class-or-schema.type';
 import { Logger } from '@shared/common/logger/logger.service';
 import { LoggerModule } from '@shared/common/logger/logger.module';
 import { Repository } from 'typeorm';
@@ -70,11 +70,11 @@ export class ProductModule implements NestModule {
       //doesn't take it in consideration when excluding
       .exclude({ path: 'api/products/search', method: RequestMethod.GET })
       .forRoutes(
-        { path: 'products/*', method: RequestMethod.DELETE },
-        { path: 'products/*', method: RequestMethod.PUT },
+        { path: 'products/{*path}', method: RequestMethod.DELETE },
+        { path: 'products/{*path}', method: RequestMethod.PUT },
         { path: 'products', method: RequestMethod.GET },
-        { path: 'products/*', method: RequestMethod.GET },
-        { path: 'products/*', method: RequestMethod.PATCH },
+        { path: 'products/{*path}', method: RequestMethod.GET },
+        { path: 'products/{*path}', method: RequestMethod.PATCH },
         { path: 'products', method: RequestMethod.POST }
       );
   }

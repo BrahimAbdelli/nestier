@@ -3,7 +3,7 @@ import { AutomapperModule } from '@automapper/nestjs';
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
-import { EntityClassOrSchema } from '@nestjs/typeorm/dist/interfaces/entity-class-or-schema.type';
+import { EntityClassOrSchema } from '@shared/common/types/entity-class-or-schema.type';
 import { EmailModule } from '@shared/common/email';
 import { EmailTemplateService } from '@shared/common/email/domain/services/email-template.service';
 import { Logger } from '@shared/common/logger/logger.service';
@@ -83,9 +83,9 @@ export class UserModule implements NestModule {
       .apply(AuthMiddleware)
       .forRoutes(
         { path: 'users', method: RequestMethod.GET },
-        { path: 'users/*', method: RequestMethod.GET },
-        { path: 'users/*', method: RequestMethod.DELETE },
-        { path: 'users/*', method: RequestMethod.PUT }
+        { path: 'users/{*path}', method: RequestMethod.GET },
+        { path: 'users/{*path}', method: RequestMethod.DELETE },
+        { path: 'users/{*path}', method: RequestMethod.PUT }
       );
   }
   static readonly entities: EntityClassOrSchema[] = [UserEntity];

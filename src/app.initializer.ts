@@ -5,11 +5,11 @@ import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { ApplicationExceptionFilter } from '@shared/common/error-handling/infrastructure/filters/application-exception.filter';
 import { Logger } from '@shared/common/logger/logger.service';
 import { ValidationPipe } from '@shared/common/pipes';
-import * as compression from 'compression';
+import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { join } from 'node:path';
-import * as favicon from 'serve-favicon';
+import favicon from 'serve-favicon';
 
 export class AppInitializer {
   static initializeApp(app: INestApplication): {

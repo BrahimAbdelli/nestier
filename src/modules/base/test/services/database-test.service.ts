@@ -110,7 +110,7 @@ export class DatabaseTestService implements DatabaseTestInterface {
   async batchDelete(collectionName: string, criteria: any, batchSize: number = 1000): Promise<void> {
     try {
       const repository: Repository<ObjectLiteral> = this.dataSource.getRepository(collectionName);
-      const records: ObjectLiteral[] = await repository.find({ where: criteria, select: ['id'] });
+      const records: ObjectLiteral[] = await repository.find({ where: criteria, select: { id: true } });
       const ids: any[] = records.map((r) => r.id);
 
       for (let i = 0; i < ids.length; i += batchSize) {

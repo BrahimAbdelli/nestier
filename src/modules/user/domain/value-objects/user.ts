@@ -22,7 +22,7 @@ export class User extends Base {
   @AutoMap()
   public phone: string;
 
-  @AutoMap()
+  @AutoMap(() => [String])
   public roles: string[];
 
   @AutoMap()

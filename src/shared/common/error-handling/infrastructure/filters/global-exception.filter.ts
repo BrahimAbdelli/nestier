@@ -1,7 +1,15 @@
-import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger, Injectable } from '@nestjs/common';
+import {
+  ExceptionFilter,
+  Catch,
+  ArgumentsHost,
+  HttpArgumentsHost,
+  HttpException,
+  HttpStatus,
+  Logger,
+  Injectable,
+} from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ErrorMapperService } from '../mappers/error-mapper.service';
-import { HttpArgumentsHost } from '@nestjs/common/interfaces';
 
 @Injectable()
 @Catch()

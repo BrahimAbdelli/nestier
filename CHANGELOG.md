@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.0.0] - 2026-11-28
+
+### Changed (dependencies — major)
+- NestJS 11 → 12 (`common`/`core`/`platform-express`/`testing` 12.6.3, `cli` 12.0.15, `swagger` 12.1.3, `typeorm` 12.0.3, `config` 12.1.1, `axios` 12.0.2, `cache-manager` 12.0.5)
+- TypeORM 0.3.31 → 1.1.3, AutoMapper 8 → 9.0.2, `@nestjs-modules/mailer` 2 → 4, nodemailer 8 → 10, dotenv 17 → 18, puppeteer 24 → 25, sonarqube-scanner 4 → 5
+- Minor/patch refresh: eslint 10.16, typescript-eslint 8.74, prettier 3.10.1, axios 1.21.1, ts-jest 29.4.15, `@types/node` 26
+- Node.js >= 22.12 is now required (`engines`); CI workflows and Dockerfile moved from Node 20/18 to Node 22
+- Kept on hold: TypeScript 7 (ts-jest supports `<7`, `@nestjs/swagger` 12 peers `^5.5 || ^6`), `mongodb` pinned to 7.5.0 (see 2.0.4)
+
+### Fixed (migration)
+- Replace deep imports removed by the NestJS 12 `exports` maps: `HttpArgumentsHost` and `TypeOrmModuleOptions` from package roots; `EntityClassOrSchema` now defined in `@shared/common/types`
+- TypeORM 1: `find({ select })` uses the object form (`{ id: true }`)
+- Jest: NestJS 12 / AutoMapper 9 / uuid / nodemailer are ESM-only — transpiled to CommonJS via `jest.esm-packages.js` + `jest.esm-transformer.js` (rewrites `import.meta.url`); not needed once Jest runs on Node >= 24.9
+- Middleware wildcard routes use the path-to-regexp 8 syntax (`users/{*path}`), removing `LegacyRouteConverter` warnings
+- `@AutoMap(() => [String])` on `roles` so AutoMapper maps the array instead of skipping it
+
+### Fixed (pre-existing)
+- `npm run build` emitted nothing after `prebuild` wiped `dist/` (stale root `tsconfig.build.tsbuildinfo`); build info now lives in `dist/` and `*.tsbuildinfo` is git-ignored
+- `node dist/main` crashed with `compression is not a function`: default imports for `compression` and `serve-favicon`
+
+### Verified
+- Unit tests: 127/127
+- E2E tests: 85/85
+- `npm run build` emits the full `dist/`; `node dist/main` boots on Node 22.14 (Swagger `/docs` 200, routes + auth middleware OK)
+- ESLint: 0 errors (109 warnings, unchanged); Prettier check clean
+
 ## [2.0.4] - 2026-09-26
 
 ### Changed (dependencies)

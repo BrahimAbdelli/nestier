@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 const { pathsToModuleNameMapper } = require('ts-jest');
 const { compilerOptions } = require('./tsconfig');
+const esm = require('./jest.esm-packages');
 
 module.exports = {
   testEnvironment: 'node',
@@ -15,13 +16,8 @@ module.exports = {
   moduleFileExtensions: ['js', 'json', 'ts', 'tsx'],
   rootDir: 'src',
   testRegex: '((\\.|/)(e2e\\.spec))\\.[jt]sx?$',
-  transform: {
-    '^.+\\.tsx?$': 'ts-jest',
-    '^.+\\.js$': 'ts-jest',
-  },
-  transformIgnorePatterns: [
-    'node_modules/(?!(@faker-js/faker)/)'
-  ],
+  transform: esm.transform,
+  transformIgnorePatterns: esm.transformIgnorePatterns,
   coverageDirectory: '../coverage-e2e',
   verbose: false,
   cacheDirectory: '.jest-e2e-cache',
