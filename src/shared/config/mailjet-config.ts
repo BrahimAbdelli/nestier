@@ -1,11 +1,13 @@
-import { ConfigMailjetModel } from './models/config-mailjet.model';
+import { ConfigMailjetModel, MailjetApiVersion } from './models/config-mailjet.model';
+import { requiredEnv } from './required-env';
 
 export function mailJetConfig(): ConfigMailjetModel {
   return {
-    mail: process.env.MAILJET_EMAIL,
-    apiKey: process.env.MAILJET_API_KEY,
-    secretKey: process.env.MAILJET_SECRET_KEY,
-    version: process.env.MAILJET_VERSION,
-    companyName: process.env.MAILJET_COMPANY_NAME,
+    mail: requiredEnv('MAILJET_EMAIL'),
+    apiKey: requiredEnv('MAILJET_API_KEY'),
+    secretKey: requiredEnv('MAILJET_SECRET_KEY'),
+    // Version format is enforced by ConfigMailjetModel validation.
+    version: requiredEnv('MAILJET_VERSION') as MailjetApiVersion,
+    companyName: requiredEnv('MAILJET_COMPANY_NAME'),
   };
 }

@@ -1,11 +1,13 @@
-import { ConfigAuthModel } from './models/config-auth.model';
+import { ConfigAuthModel, JwtExpiresIn } from './models/config-auth.model';
+import { requiredEnv } from './required-env';
 
 export function authConfig(): ConfigAuthModel {
   return {
-    secret: process.env.SECRET,
-    resetPasswordExpiration: process.env.RESET_PASSWORD_EXPIRATION,
-    resetPasswordUrl: process.env.RESET_PASSWORD_URL,
-    tokenExpiration: process.env.TOKEN_EXPIRATION,
-    supportEmail: process.env.SUPPORT_EMAIL,
+    secret: requiredEnv('SECRET'),
+    // Duration format is enforced by ConfigAuthModel validation.
+    resetPasswordExpiration: requiredEnv('RESET_PASSWORD_EXPIRATION') as JwtExpiresIn,
+    resetPasswordUrl: requiredEnv('RESET_PASSWORD_URL'),
+    tokenExpiration: requiredEnv('TOKEN_EXPIRATION') as JwtExpiresIn,
+    supportEmail: requiredEnv('SUPPORT_EMAIL'),
   };
 }

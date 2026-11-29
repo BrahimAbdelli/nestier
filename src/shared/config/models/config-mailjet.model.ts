@@ -1,4 +1,6 @@
-import { IsDefined, IsString } from 'class-validator';
+import { IsDefined, IsString, Matches } from 'class-validator';
+
+export type MailjetApiVersion = `v${number}` | `v${number}.${number}`;
 
 export class ConfigMailjetModel {
   @IsDefined()
@@ -15,7 +17,8 @@ export class ConfigMailjetModel {
 
   @IsDefined()
   @IsString()
-  version: any;
+  @Matches(/^v\d+(\.\d+)?$/, { message: '$property must look like v3 or v3.1' })
+  version: MailjetApiVersion;
 
   @IsDefined()
   @IsString()

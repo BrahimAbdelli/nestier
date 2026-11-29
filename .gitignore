@@ -78,3 +78,5 @@ Desktop.ini
 # Test output files
 test-*.txt
 coverage-*.json
+
+*.tsbuildinfo

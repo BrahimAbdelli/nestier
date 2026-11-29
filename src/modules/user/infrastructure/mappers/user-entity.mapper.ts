@@ -21,14 +21,14 @@ export class UserEntityMapper extends BaseEntityMapperInterface<UserEntity, User
 
   public persistencesToDomains(source: UserEntity[]): User[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, UserEntity, User);
   }
 
   public domainsToPersistences(source: User[]): UserEntity[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, User, UserEntity);
   }

@@ -4,6 +4,14 @@ import { Logger } from '@shared/common/logger/logger.service';
 import { TypeLogSql } from '@shared/config/models/config-database.model';
 import * as winston from 'winston';
 
+type LoggerInternals = {
+  logger: winston.Logger;
+  enabledQueryLogTypes: TypeLogSql[];
+  stringifyParameters(parameters: unknown[]): string;
+};
+
+const internalsOf = (logger: Logger): LoggerInternals => logger as unknown as LoggerInternals;
+
 describe('LoggerService', () => {
   let logger: Logger;
   let mockWinstonLogger: jest.Mocked<winston.Logger>;
@@ -16,7 +24,7 @@ describe('LoggerService', () => {
           provide: ConfigService,
           useValue: {
             get: jest.fn((key: string) => {
-              const config = {
+              const config: Record<string, string> = {
                 'app.name': 'test-app',
                 'app.version': '2.0.1',
                 'app.environment': 'test',
@@ -30,7 +38,7 @@ describe('LoggerService', () => {
 
     logger = module.get<Logger>(Logger);
 
-    const realWinstonLogger = (logger as any).logger;
+    const realWinstonLogger: winston.Logger = internalsOf(logger).logger;
 
     mockWinstonLogger = {
       debug: jest.spyOn(realWinstonLogger, 'debug'),
@@ -39,7 +47,7 @@ describe('LoggerService', () => {
       verbose: jest.spyOn(realWinstonLogger, 'verbose'),
       warn: jest.spyOn(realWinstonLogger, 'warn'),
       silly: jest.spyOn(realWinstonLogger, 'silly'),
-    } as any;
+    } as unknown as jest.Mocked<winston.Logger>;
   });
 
   afterEach(() => {
@@ -145,7 +153,7 @@ describe('LoggerService', () => {
         const query: string = 'SELECT * FROM products';
         const parameters: string[] = ['param1', 'param2'];
 
-        (logger as any).enabledQueryLogTypes = [TypeLogSql.QUERY];
+        internalsOf(logger).enabledQueryLogTypes = [TypeLogSql.QUERY];
 
         logger.logQuery(query, parameters);
         expect(mockWinstonLogger.debug).toHaveBeenCalledWith(
@@ -156,7 +164,7 @@ describe('LoggerService', () => {
       it('should log query without parameters when none provided - testing real parameter handling', () => {
         const query: string = 'SELECT * FROM products';
 
-        (logger as any).enabledQueryLogTypes = [TypeLogSql.QUERY];
+        internalsOf(logger).enabledQueryLogTypes = [TypeLogSql.QUERY];
 
         logger.logQuery(query);
         expect(mockWinstonLogger.debug).toHaveBeenCalledWith(`Request : ${query}`);
@@ -165,7 +173,7 @@ describe('LoggerService', () => {
       it('should not log query when TypeLogSql.QUERY is disabled - testing real configuration logic', () => {
         const query: string = 'SELECT * FROM products';
 
-        (logger as any).enabledQueryLogTypes = [];
+        internalsOf(logger).enabledQueryLogTypes = [];
 
         logger.logQuery(query);
         expect(mockWinstonLogger.debug).not.toHaveBeenCalled();
@@ -181,7 +189,7 @@ describe('LoggerService', () => {
           null,
         ];
 
-        (logger as any).enabledQueryLogTypes = [TypeLogSql.QUERY];
+        internalsOf(logger).enabledQueryLogTypes = [TypeLogSql.QUERY];
 
         logger.logQuery(query, parameters);
         expect(mockWinstonLogger.debug).toHaveBeenCalledWith(
@@ -196,7 +204,7 @@ describe('LoggerService', () => {
         const query: string = 'SELECT * FROM products';
         const parameters: string[] = ['param1'];
 
-        (logger as any).enabledQueryLogTypes = [TypeLogSql.ERROR];
+        internalsOf(logger).enabledQueryLogTypes = [TypeLogSql.ERROR];
 
         logger.logQueryError(error, query, parameters);
         expect(mockWinstonLogger.error).toHaveBeenCalledWith(
@@ -208,7 +216,7 @@ describe('LoggerService', () => {
         const error: string = 'Connection failed';
         const query: string = 'SELECT * FROM products';
 
-        (logger as any).enabledQueryLogTypes = [];
+        internalsOf(logger).enabledQueryLogTypes = [];
 
         logger.logQueryError(error, query);
         expect(mockWinstonLogger.error).not.toHaveBeenCalled();
@@ -221,7 +229,7 @@ describe('LoggerService', () => {
         const query: string = 'SELECT * FROM products';
         const parameters: string[] = ['param1'];
 
-        (logger as any).enabledQueryLogTypes = [TypeLogSql.SLOW];
+        internalsOf(logger).enabledQueryLogTypes = [TypeLogSql.SLOW];
 
         logger.logQuerySlow(time, query, parameters);
         expect(mockWinstonLogger.warn).toHaveBeenCalledWith(
@@ -233,7 +241,7 @@ describe('LoggerService', () => {
         const time: number = 5000;
         const query: string = 'SELECT * FROM products';
 
-        (logger as any).enabledQueryLogTypes = [];
+        internalsOf(logger).enabledQueryLogTypes = [];
 
         logger.logQuerySlow(time, query);
         expect(mockWinstonLogger.warn).not.toHaveBeenCalled();
@@ -251,19 +259,19 @@ describe('LoggerService', () => {
 
   describe('Error Handling', () => {
     it('should handle stringifyParameters error gracefully - testing real error recovery logic', () => {
-      const circularObject: any = {};
+      const circularObject: Record<string, unknown> = {};
       circularObject.self = circularObject;
 
       expect(() => {
-        (logger as any).stringifyParameters([circularObject]);
+        internalsOf(logger).stringifyParameters([circularObject]);
       }).not.toThrow();
     });
 
     it('should handle circular reference in query parameters - testing real error handling', () => {
-      const circularObject: any = {};
+      const circularObject: Record<string, unknown> = {};
       circularObject.self = circularObject;
 
-      (logger as any).enabledQueryLogTypes = [TypeLogSql.QUERY];
+      internalsOf(logger).enabledQueryLogTypes = [TypeLogSql.QUERY];
 
       logger.logQuery('SELECT * FROM products', [circularObject]);
 
@@ -276,7 +284,7 @@ describe('LoggerService', () => {
     it('should stringify normal parameters correctly - testing real stringification logic', () => {
       const normalParams: (object | string | number)[] = [{ id: 1 }, 'string', 123];
 
-      (logger as any).enabledQueryLogTypes = [TypeLogSql.QUERY];
+      internalsOf(logger).enabledQueryLogTypes = [TypeLogSql.QUERY];
 
       logger.logQuery('SELECT * FROM products', normalParams);
 

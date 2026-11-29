@@ -43,21 +43,21 @@ export class UserDtoMapper extends BaseDtoMapperInterface<
 
   public domainsToFindAndSearchDtos(source: User[]): FindAndSearchUserResponseDto[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, User, FindAndSearchUserResponseDto);
   }
 
   public domainsToDtos(source: User[]): UserDto[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, User, UserDto);
   }
 
   public dtosToDomains(source: FindAndSearchUserResponseDto[]): User[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, FindAndSearchUserResponseDto, User);
   }
@@ -109,7 +109,7 @@ export class UserDtoMapper extends BaseDtoMapperInterface<
 
   public domainsToUserResponseDtos(source: User[]): UserResponseDto[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, User, UserResponseDto);
   }

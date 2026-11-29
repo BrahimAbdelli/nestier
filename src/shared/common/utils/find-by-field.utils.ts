@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { FindOptionsWhere, ObjectLiteral, Repository } from 'typeorm';
+import { escapeRegExp } from './escape-regexp.utils';
 import { throwError } from './throw-error.utils';
 /**
  * Find entity with matched field
@@ -13,25 +14,24 @@ import { throwError } from './throw-error.utils';
  * @default true
  * @returns the entity found else null
  */
-export async function findByField<T>(
+export async function findByField<T extends ObjectLiteral>(
   repository: Repository<T>,
   field: object,
   omitError = false,
   insensitive = true
-): Promise<T> {
+): Promise<T | null> {
   const fieldKey: string = Object.keys(field)[0];
-  const fieldValue: any = Object.values(field)[0];
+  const fieldValue: unknown = Object.values(field)[0];
 
-  let entity: T;
+  if (!fieldKey || !fieldValue) return null;
 
-  if (!fieldKey || !fieldValue) return entity;
-
+  let entity: T | null;
   if (['_id', 'id'].includes(fieldKey)) {
     const id: ObjectId = new ObjectId(String(fieldValue));
     entity = await repository.findOne({ where: { _id: id } as unknown as FindOptionsWhere<T> });
   } else {
     const condition: FindOptionsWhere<T> = {
-      [fieldKey]: new RegExp(`^${fieldValue}$`, insensitive ? 'i' : undefined),
+      [fieldKey]: new RegExp(`^${escapeRegExp(String(fieldValue))}$`, insensitive ? 'i' : undefined),
     } as FindOptionsWhere<T>;
     entity = await repository.findOne({ where: condition });
   }

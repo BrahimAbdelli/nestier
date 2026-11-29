@@ -5,7 +5,7 @@ import { Base } from '../../domain/value-objects/base';
 
 export abstract class BaseServiceInterface<D extends Base> {
   public abstract findAll(): Promise<D[]>;
-  public abstract paginate(take: number, skip: number): Promise<ResponsePaginate<D>>;
+  public abstract paginate(take?: number, skip?: number): Promise<ResponsePaginate<D>>;
   public abstract create(model: D): Promise<void>;
   public abstract update(model: D): Promise<D>;
   public abstract findOneById(id: string): Promise<D>;

@@ -14,6 +14,7 @@ import { BaseServiceInterface } from '../../application/ports/base-service.inter
 import { FindAndCountCriteria } from '../../domain/ports/find-and-count.criteria';
 import { BaseRepository } from '../../domain/repositories/base.repository';
 import { Base } from '../../domain/value-objects/base';
+import { OrderDirection } from '@shared/common/search/enums/order.enum';
 
 @Injectable()
 export class BaseService<D extends Base> implements BaseServiceInterface<D> {
@@ -28,7 +29,7 @@ export class BaseService<D extends Base> implements BaseServiceInterface<D> {
   }
 
   public async findOneById(id: string): Promise<D> {
-    const entity: D = await this.baseRepository.findOneById(this.toIdString(id));
+    const entity: D | null = await this.baseRepository.findOneById(this.toIdString(id));
     if (!entity) {
       this.logger.error('Entity not found', { _id: id });
       throw new EntityNotFoundDomainException();
@@ -54,8 +55,12 @@ export class BaseService<D extends Base> implements BaseServiceInterface<D> {
   }
 
   public async update(domain: D): Promise<D> {
+    if (!domain._id) {
+      this.logger.error('Cannot update an entity without _id');
+      throw new EntityNotFoundDomainException();
+    }
     const id: string = this.toIdString(domain._id);
-    const existingDomain: D = await this.baseRepository.findOneById(id);
+    const existingDomain: D | null = await this.baseRepository.findOneById(id);
     if (!existingDomain) {
       this.logger.error('Entity not found', { _id: domain._id });
       throw new EntityNotFoundDomainException();
@@ -71,7 +76,7 @@ export class BaseService<D extends Base> implements BaseServiceInterface<D> {
 
   public async delete(id: string): Promise<void> {
     const idString: string = this.toIdString(id);
-    const entity: D = await this.baseRepository.findOneById(idString);
+    const entity: D | null = await this.baseRepository.findOneById(idString);
     if (!entity) {
       this.logger.error('Entity not found', { _id: id });
       throw new EntityNotFoundDomainException();
@@ -81,7 +86,7 @@ export class BaseService<D extends Base> implements BaseServiceInterface<D> {
 
   public async softDelete(id: string, isDeleted: boolean): Promise<void> {
     const idString: string = this.toIdString(id);
-    const existingEntity: D = await this.baseRepository.findOneById(idString);
+    const existingEntity: D | null = await this.baseRepository.findOneById(idString);
     if (!existingEntity) {
       this.logger.error('Entity not found', { _id: id });
       throw new EntityNotFoundDomainException();
@@ -109,13 +114,11 @@ export class BaseService<D extends Base> implements BaseServiceInterface<D> {
     }
   }
 
-  public paginate(take: number, skip: number): Promise<ResponsePaginate<D>> {
-    const queryTake: number = take || PaginationConstants.DEFAULT_TAKE;
-    const querySkip: number = skip || PaginationConstants.DEFAULT_SKIP;
+  public paginate(take?: number, skip?: number): Promise<ResponsePaginate<D>> {
     const criteria: FindAndCountCriteria = {
       onlyNotDeleted: true,
-      take: queryTake,
-      skip: querySkip,
+      take: this.toPaginationValue(take, PaginationConstants.DEFAULT_TAKE),
+      skip: this.toPaginationValue(skip, PaginationConstants.DEFAULT_SKIP),
     };
     return this.findAndCount(criteria);
   }
@@ -130,7 +133,7 @@ export class BaseService<D extends Base> implements BaseServiceInterface<D> {
         comparator: attribute.comparator,
       })),
       comparisonType: queryData.type,
-      order: queryData.orders as Record<string, string>,
+      order: queryData.orders as Record<string, OrderDirection>,
       ...pagination,
     };
 
@@ -145,9 +148,14 @@ export class BaseService<D extends Base> implements BaseServiceInterface<D> {
     }
 
     return {
-      take: +queryData.take || PaginationConstants.DEFAULT_TAKE,
-      skip: +queryData.skip || PaginationConstants.DEFAULT_SKIP,
+      take: this.toPaginationValue(queryData.take, PaginationConstants.DEFAULT_TAKE),
+      skip: this.toPaginationValue(queryData.skip, PaginationConstants.DEFAULT_SKIP),
     };
+  }
+
+  private toPaginationValue(value: unknown, fallback: number): number {
+    const parsed: number = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
   }
 
   private buildSearchResponse(

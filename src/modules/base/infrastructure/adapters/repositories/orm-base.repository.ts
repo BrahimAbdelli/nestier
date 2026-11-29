@@ -10,6 +10,8 @@ import { BaseRepository } from '../../../domain/repositories/base.repository';
 import { Base } from '../../../domain/value-objects/base';
 import { BaseEntity } from '../../persistence/typeorm/base.entity';
 import { BaseEntityMapperInterface } from '../mappers/base-entity-mapper.interface';
+import { escapeRegExp } from '@shared/common/utils/escape-regexp.utils';
+import { isNamespaceNotFoundError } from '@shared/common/utils/is-namespace-not-found-error.utils';
 
 @Injectable()
 export class TypeOrmBaseRepository<E extends BaseEntity, D extends Base> implements BaseRepository<D> {
@@ -30,12 +32,12 @@ export class TypeOrmBaseRepository<E extends BaseEntity, D extends Base> impleme
     return this.baseEntityMapper.persistencesToDomains(entities);
   }
 
-  public async findOneById(id: string): Promise<D> {
+  public async findOneById(id: string): Promise<D | null> {
     const objectId: ObjectId = new ObjectId(id);
-    const entity: E = await this.repository.findOne({
+    const entity: E | null = await this.repository.findOne({
       where: { _id: objectId } as FindOptionsWhere<E>,
     });
-    return this.baseEntityMapper.persistenceToDomain(entity);
+    return entity ? this.baseEntityMapper.persistenceToDomain(entity) : null;
   }
 
   public async findAndCount(criteria: FindAndCountCriteria): Promise<[D[], number]> {
@@ -58,8 +60,8 @@ export class TypeOrmBaseRepository<E extends BaseEntity, D extends Base> impleme
   public async clear(): Promise<void> {
     try {
       await this.repository.clear();
-    } catch (error: any) {
-      if ((error.name === 'MongoError' || error.name === 'MongoServerError') && error.code === 26) {
+    } catch (error: unknown) {
+      if (isNamespaceNotFoundError(error)) {
         throw new CollectionNotFoundException(this.repository.metadata.tableName);
       }
       throw error;
@@ -89,7 +91,7 @@ export class TypeOrmBaseRepository<E extends BaseEntity, D extends Base> impleme
   }
 
   private buildWhereClause(criteria: FindAndCountCriteria): FindOptionsWhere<E>[] {
-    const filterCriteria = criteria.attributes.map((attribute: FindAndCountAttribute) => ({
+    const filterCriteria = (criteria.attributes ?? []).map((attribute: FindAndCountAttribute) => ({
       [attribute.key]: this.buildFilterValue(attribute),
     }));
 
@@ -103,7 +105,7 @@ export class TypeOrmBaseRepository<E extends BaseEntity, D extends Base> impleme
       return attribute.value;
     }
     if (attribute.comparator === ComparatorEnum.LIKE) {
-      const pattern: string = this.toSearchPattern(attribute.value);
+      const pattern: string = escapeRegExp(this.toSearchPattern(attribute.value));
       return new RegExp(`^${pattern}`, 'i');
     }
     return attribute.value;

@@ -24,41 +24,47 @@ export abstract class BaseDtoMapperInterface<
   public abstract domainToResponsePaginateDto(source: ResponsePaginate<D>): ResponsePaginate<B>;
 }
 
+// Placeholder registered by BaseModule; every feature module provides its own concrete mapper.
 export class BaseDtoMapper implements BaseDtoMapperInterface<Base, BaseDto, BaseDto, BaseDto, BaseDto> {
   constructor(@InjectMapper() protected readonly classMapper: Mapper) {}
-  public domainsToDtos(source: Base[]): BaseDto[] {
-    if (!source) return undefined;
+
+  public domainsToDtos(_source: Base[]): BaseDto[] {
+    throw notImplemented('domainsToDtos');
   }
 
-  public domainsToFindAndSearchDtos(source: Base[]): BaseDto[] {
-    if (!source) return undefined;
+  public domainsToFindAndSearchDtos(_source: Base[]): BaseDto[] {
+    throw notImplemented('domainsToFindAndSearchDtos');
   }
 
-  public dtosToDomains(source: BaseDto[]): Base[] {
-    if (!source) return undefined;
+  public dtosToDomains(_source: BaseDto[]): Base[] {
+    throw notImplemented('dtosToDomains');
   }
 
-  public createDtoToDomain(source: BaseDto): Base {
-    if (!source) return undefined;
+  public createDtoToDomain(_source: BaseDto): Base {
+    throw notImplemented('createDtoToDomain');
   }
 
-  public updateDtoToDomain(source: BaseDto): Base {
-    if (!source) return undefined;
+  public updateDtoToDomain(_source: BaseDto): Base {
+    throw notImplemented('updateDtoToDomain');
   }
 
-  public domainToDto(source: Base): BaseDto {
-    if (!source) return undefined;
+  public domainToDto(_source: Base): BaseDto {
+    throw notImplemented('domainToDto');
   }
 
-  public dtoToDomain(source: BaseDto): Base {
-    if (!source) return undefined;
+  public dtoToDomain(_source: BaseDto): Base {
+    throw notImplemented('dtoToDomain');
   }
 
-  public queryDtoToDomain(source: QueryDto<BaseDto>): Query<Base> {
-    if (!source) return undefined;
+  public queryDtoToDomain(_source: QueryDto<BaseDto>): Query<Base> {
+    throw notImplemented('queryDtoToDomain');
   }
 
-  public domainToResponsePaginateDto(source: ResponsePaginate<Base>): ResponsePaginate<BaseDto> {
-    if (!source) return undefined;
+  public domainToResponsePaginateDto(_source: ResponsePaginate<Base>): ResponsePaginate<BaseDto> {
+    throw notImplemented('domainToResponsePaginateDto');
   }
+}
+
+function notImplemented(method: string): Error {
+  return new Error(`BaseDtoMapper.${method} is a placeholder: provide a concrete mapper for this module.`);
 }

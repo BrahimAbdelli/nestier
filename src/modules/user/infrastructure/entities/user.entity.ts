@@ -32,19 +32,19 @@ export class UserEntity extends BaseEntity {
 
   @AutoMap()
   @Column()
-  public address: string;
+  public address?: string;
 
   @AutoMap()
   @Column()
-  public phone: string;
+  public phone?: string;
+
+  @AutoMap(() => [String])
+  @Column()
+  public roles?: string[];
 
   @AutoMap()
   @Column()
-  public roles: string[];
-
-  @AutoMap()
-  @Column()
-  public image: string;
+  public image?: string;
 
   @AutoMap()
   @Column()
@@ -52,7 +52,7 @@ export class UserEntity extends BaseEntity {
 
   @AutoMap()
   @Column()
-  public about: string;
+  public about?: string;
 
   @Column()
   @AutoMap()

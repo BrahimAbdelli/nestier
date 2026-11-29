@@ -1,27 +1,27 @@
 import { ArgumentMetadata, BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
-import { plainToClass } from 'class-transformer';
+import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
+import { hasValidationRules } from '../utils/has-validation-rules.utils';
 import { throwError } from '../utils/throw-error.utils';
 
-type Constructor<T = any> = new (...args: any[]) => T;
 type ValidationErrorMap = Record<string, string>;
 
 @Injectable()
-export class ValidationPipe implements PipeTransform<any> {
-  async transform(value: any, metadata: ArgumentMetadata): Promise<any> {
-    if (!value) {
+export class ValidationPipe implements PipeTransform<unknown, Promise<unknown>> {
+  async transform(value: unknown, metadata: ArgumentMetadata): Promise<unknown> {
+    if (metadata.type === 'body' && !value) {
       throw new BadRequestException('No data submitted');
     }
 
     const { metatype } = metadata;
 
-    if (!metatype || !this.shouldValidate(metatype)) {
+    // Parameters typed with a class without rules (e.g. an ObjectId built by a param pipe) are left to their own pipe.
+    if (!metatype || !hasValidationRules(metatype)) {
       return value;
     }
 
-    const transformedObject: any = plainToClass(metatype, value);
+    const transformedObject: object = plainToInstance(metatype, value);
     const validationErrors: ValidationError[] = await validate(transformedObject, {
-      transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,
     });
@@ -54,8 +54,12 @@ export class ValidationPipe implements PipeTransform<any> {
     let currentError: ValidationError = validationError;
 
     while (currentError.constraints === undefined) {
+      const child: ValidationError | undefined = currentError.children?.[0];
+      if (!child) {
+        break;
+      }
       propertyPath += currentError.property;
-      currentError = currentError.children[0];
+      currentError = child;
     }
 
     return propertyPath;
@@ -65,14 +69,13 @@ export class ValidationPipe implements PipeTransform<any> {
     let currentError: ValidationError = validationError;
 
     while (currentError.constraints === undefined) {
-      currentError = currentError.children[0];
+      const child: ValidationError | undefined = currentError.children?.[0];
+      if (!child) {
+        return {};
+      }
+      currentError = child;
     }
 
     return currentError.constraints;
-  }
-
-  private shouldValidate(metatype: Constructor): boolean {
-    const primitiveTypes: Constructor[] = [String, Boolean, Number, Array, Object];
-    return !primitiveTypes.includes(metatype);
   }
 }

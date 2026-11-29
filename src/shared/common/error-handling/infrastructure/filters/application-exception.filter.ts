@@ -1,5 +1,4 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus } from '@nestjs/common';
-import { HttpArgumentsHost } from '@nestjs/common/interfaces';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpArgumentsHost, HttpStatus } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ApplicationException } from '../../domain/exceptions/application.exception';
 

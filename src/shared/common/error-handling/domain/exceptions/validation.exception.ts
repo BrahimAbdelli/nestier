@@ -6,7 +6,7 @@ import { DomainException } from './domain.exception';
 export class DomainValidationException extends DomainException {
   public readonly validationErrors: Record<string, string[]>;
 
-  constructor(message: string, validationErrors: Record<string, string[]>, context?: Record<string, any>) {
+  constructor(message: string, validationErrors: Record<string, string[]>, context?: Record<string, unknown>) {
     super(`Domain validation failed: ${message}`, 'DOMAIN_VALIDATION_ERROR', { validationErrors, ...context });
     this.validationErrors = validationErrors;
   }

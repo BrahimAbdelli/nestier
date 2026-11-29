@@ -2,7 +2,7 @@ import { Request } from 'express';
 import { ObjectId } from 'mongodb';
 
 export interface IGetUserAuthInfoRequest extends Request {
-  user: RequestUser;
+  user?: RequestUser;
 }
 
 interface RequestUser {

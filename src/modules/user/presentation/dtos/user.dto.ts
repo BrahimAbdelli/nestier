@@ -24,7 +24,7 @@ export class UserDto extends BaseDto {
   public phone: string;
 
   @ApiProperty({ description: 'Roles assigned to the user', type: [String] })
-  @AutoMap()
+  @AutoMap(() => [String])
   public roles: string[];
 
   @ApiProperty({ description: 'Profile image URL of the user' })

@@ -32,21 +32,21 @@ export class ProductDtoMapper extends BaseDtoMapperInterface<
 
   public domainsToFindAndSearchDtos(source: Product[]): FindAndSearchProductResponseDto[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, Product, FindAndSearchProductResponseDto);
   }
 
   public domainsToDtos(source: Product[]): ProductDto[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, Product, ProductDto);
   }
 
   public dtosToDomains(source: FindAndSearchProductResponseDto[]): Product[] {
     if (source === undefined) {
-      return undefined;
+      return [];
     }
     return this.classMapper.mapArray(source, FindAndSearchProductResponseDto, Product);
   }

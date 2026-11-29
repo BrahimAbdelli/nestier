@@ -18,7 +18,7 @@ export class EmailService implements EmailSenderInterface {
     private readonly configService: ConfigService,
     private logger: Logger
   ) {
-    this.mailjetConfig = configService.get<ConfigMailjetModel>('mailjet');
+    this.mailjetConfig = configService.getOrThrow<ConfigMailjetModel>('mailjet');
     this.mailjet = new Mailjet.Client({
       apiKey: this.mailjetConfig.apiKey,
       apiSecret: this.mailjetConfig.secretKey,

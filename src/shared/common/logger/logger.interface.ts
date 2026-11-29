@@ -6,7 +6,7 @@ export interface LoggerInterface {
   warn(message: string): void;
   alert(message: string): void;
   silly(message: string): void;
-  logQuery(query: string, parameters?: any[], queryRunner?: QueryRunner): void;
-  logQueryError(error: string, query: string, parameters?: any[], queryRunner?: QueryRunner): void;
-  logQuerySlow(time: number, query: string, parameters?: any[], queryRunner?: QueryRunner): void;
+  logQuery(query: string, parameters?: unknown[], queryRunner?: QueryRunner): void;
+  logQueryError(error: string, query: string, parameters?: unknown[], queryRunner?: QueryRunner): void;
+  logQuerySlow(time: number, query: string, parameters?: unknown[], queryRunner?: QueryRunner): void;
 }

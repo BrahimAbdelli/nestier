@@ -1,8 +1,9 @@
 import { ConfigServerModel } from './models/config-server.model';
+import { requiredEnv } from './required-env';
 
 export function serverConfig(): ConfigServerModel {
   return {
-    port: +process.env.SERVER_PORT,
-    hostname: process.env.SERVER_HOST,
+    port: Number(requiredEnv('SERVER_PORT')),
+    hostname: requiredEnv('SERVER_HOST'),
   };
 }

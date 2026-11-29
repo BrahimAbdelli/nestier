@@ -46,7 +46,7 @@ export class CreateUserDto extends BaseDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  @AutoMap()
+  @AutoMap(() => [String])
   public roles?: string[];
 
   @ApiProperty({ description: 'Profile image URL of the user', required: false })

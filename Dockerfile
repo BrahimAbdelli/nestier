@@ -1,7 +1,7 @@
 # =====================================
 # Stage 1: Development
 # =====================================
-FROM node:20-alpine AS development
+FROM node:22-alpine AS development
 
 # Install build dependencies for native modules (bcrypt)
 RUN apk add --no-cache python3 make g++
@@ -23,7 +23,7 @@ RUN npm run build
 # =====================================
 # Stage 2: Production Dependencies
 # =====================================
-FROM node:20-alpine AS production-deps
+FROM node:22-alpine AS production-deps
 
 # Install build dependencies for native modules
 RUN apk add --no-cache python3 make g++
@@ -38,7 +38,7 @@ RUN npm ci --omit=dev --legacy-peer-deps
 # =====================================
 # Stage 3: Production
 # =====================================
-FROM node:20-alpine AS production
+FROM node:22-alpine AS production
 
 # Add labels for better image management
 LABEL maintainer="Brahim Abdelli"

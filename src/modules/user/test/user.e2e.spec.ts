@@ -5,7 +5,7 @@ import { EmailService } from '@shared/common/email/infrastructure/services/email
 import { Logger } from '@shared/common/logger/logger.service';
 import { MockEmailService } from '@shared/common/test/mocks/mock-email.service';
 import { TestAppModule } from '@shared/common/test/test-app.module';
-import * as jwt from 'jsonwebtoken';
+import { signTestToken } from '@shared/common/test/test-token.factory';
 import { ObjectId } from 'mongodb';
 import request from 'supertest';
 import { Repository } from 'typeorm';
@@ -13,7 +13,6 @@ import { UserEntity } from '../infrastructure/entities/user.entity';
 import { CreateUserDto, UpdateNewPasswordDto, UpdateUserDto, UserLoginDto } from '../presentation/dtos';
 import { UserTestService } from './services/user-test.service';
 import { ConfigService } from '@nestjs/config';
-import { ConfigAuthModel } from '@shared/config';
 import { UserErrors } from '../domain/errors/user.errors';
 import { BaseErrors } from '@shared/common/error-handling/domain/errors/base.errors';
 import { mockUserFactory } from './mocks/user.mock';
@@ -40,23 +39,6 @@ describe('User E2E', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [TestAppModule],
-      providers: [
-        {
-          provide: ConfigService,
-          useValue: {
-            get: jest.fn((key: string) => {
-              const config: ConfigAuthModel = {
-                secret: 'secret-key-for-tests',
-                resetPasswordExpiration: '1h',
-                resetPasswordUrl: 'http://localhost:3000/reset-password',
-                tokenExpiration: '1h',
-                supportEmail: 'test@example.com',
-              };
-              return config[key];
-            }),
-          },
-        },
-      ],
     })
       .overrideProvider(EmailService)
       .useClass(MockEmailService)
@@ -117,6 +99,36 @@ describe('User E2E', () => {
         expect.objectContaining({ error: expect.any(Object) })
       );
     });
+
+    it('200 OK - should accept the token returned by login', async () => {
+      const signupDto: CreateUserDto = {
+        username: 'loginflow',
+        email: `loginflow${Date.now()}@example.com`,
+        password: 'password123',
+        lastname: 'Flow',
+      };
+      await request(app.getHttpServer()).post('/users/signup').send(signupDto).expect(HttpStatus.CREATED);
+      const loginResponse: SupertestResponse = await request(app.getHttpServer())
+        .post('/users/login')
+        .send({ email: signupDto.email, password: signupDto.password })
+        .expect(HttpStatus.CREATED);
+
+      await request(app.getHttpServer())
+        .get('/users')
+        .set('Authorization', `Bearer ${loginResponse.body.token}`)
+        .expect(HttpStatus.OK);
+    });
+
+    it('401 UNAUTHORIZED - should reject a signed token whose payload has no user id', async () => {
+      const tokenWithoutId: string = signTestToken(configService, { username: 'ghost', email: 'ghost@example.com' });
+
+      await request(app.getHttpServer())
+        .get('/users')
+        .set('Authorization', `Bearer ${tokenWithoutId}`)
+        .expect(HttpStatus.UNAUTHORIZED);
+
+      expect(loggerWarnSpy).toHaveBeenCalledWith('Authentication failed: Malformed token payload');
+    });
   });
 
   describe('POST /users/signup', () => {
@@ -138,7 +150,7 @@ describe('User E2E', () => {
 
       expect(response.status).toBe(HttpStatus.CREATED);
 
-      const existingUser: UserEntity = await userRepository.findOne({
+      const existingUser: UserEntity = await userRepository.findOneOrFail({
         where: { username: createUserDto.username },
       });
       expect(existingUser).toBeDefined();
@@ -161,8 +173,7 @@ describe('User E2E', () => {
         .send(createUserDto)
         .expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(UserErrors.USER_USERNAME_REQUIRED().code);
-      expect(response.body.message).toBe(UserErrors.USER_USERNAME_REQUIRED().message);
+      expectValidationError(response, 'usernameisNotEmpty');
     });
 
     it('400 BAD REQUEST - should reject user with invalid email', async () => {
@@ -178,8 +189,7 @@ describe('User E2E', () => {
         .send(createUserDto)
         .expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(UserErrors.USER_EMAIL_INVALID_FORMAT(createUserDto.email).code);
-      expect(response.body.message).toBe(UserErrors.USER_EMAIL_INVALID_FORMAT(createUserDto.email).message);
+      expectValidationError(response, 'emailisEmail');
     });
 
     it('400 BAD REQUEST - should reject user with short password', async () => {
@@ -195,8 +205,7 @@ describe('User E2E', () => {
         .send(createUserDto)
         .expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(UserErrors.USER_PASSWORD_TOO_SHORT().code);
-      expect(response.body.message).toBe(UserErrors.USER_PASSWORD_TOO_SHORT().message);
+      expectValidationError(response, 'passwordisLength');
     });
 
     it('400 BAD REQUEST - should reject user with short username', async () => {
@@ -212,8 +221,7 @@ describe('User E2E', () => {
         .send(createUserDto)
         .expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(UserErrors.USER_USERNAME_INVALID_LENGTH(createUserDto.username).code);
-      expect(response.body.message).toBe(UserErrors.USER_USERNAME_INVALID_LENGTH(createUserDto.username).message);
+      expectValidationError(response, 'usernameisLength');
     });
 
     it('400 BAD REQUEST - should reject user with username too long', async () => {
@@ -230,8 +238,7 @@ describe('User E2E', () => {
         .send(createUserDto)
         .expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(UserErrors.USER_USERNAME_INVALID_LENGTH(createUserDto.username).code);
-      expect(response.body.message).toBe(UserErrors.USER_USERNAME_INVALID_LENGTH(createUserDto.username).message);
+      expectValidationError(response, 'usernameisLength');
     });
 
     it('400 BAD REQUEST - should reject user with username containing special characters', async () => {
@@ -307,6 +314,25 @@ describe('User E2E', () => {
       expect(response.body.message).toBe(
         BaseErrors.FIELD_NOT_UNIQUE('email', `duplicateemail${timestamp}@example.com`).message
       );
+    });
+
+    it('201 CREATED - should not treat a dot in the email as a wildcard', async () => {
+      const timestamp: number = Date.now();
+      const existingUser: CreateUserDto = {
+        username: 'dotexisting',
+        email: `johnxdoe${timestamp}@example.com`,
+        password: 'password123',
+        lastname: 'Dot',
+      };
+      const newUser: CreateUserDto = {
+        username: 'dotnew',
+        email: `john.doe${timestamp}@example.com`,
+        password: 'password123',
+        lastname: 'Dot',
+      };
+
+      await request(app.getHttpServer()).post('/users/signup').send(existingUser).expect(HttpStatus.CREATED);
+      await request(app.getHttpServer()).post('/users/signup').send(newUser).expect(HttpStatus.CREATED);
     });
   });
 
@@ -466,7 +492,7 @@ describe('User E2E', () => {
       expect(response.body.message).toBe(UserErrors.USER_AUTHENTICATION_FAILED().message);
     });
 
-    it('404 NOT FOUND - should reject login with empty email', async () => {
+    it('400 BAD REQUEST - should reject login with empty email', async () => {
       const loginUserDto: UserLoginDto = {
         email: '',
         password: 'password123',
@@ -475,12 +501,12 @@ describe('User E2E', () => {
       const response: SupertestResponse = await request(app.getHttpServer())
         .post('/users/login')
         .send(loginUserDto)
-        .expect(HttpStatus.NOT_FOUND);
+        .expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(UserErrors.USER_NOT_FOUND('').code);
+      expectValidationError(response, 'emailisNotEmpty');
     });
 
-    it('401 UNAUTHORIZED - should reject login with empty password', async () => {
+    it('400 BAD REQUEST - should reject login with empty password', async () => {
       const loginUserDto: UserLoginDto = {
         email: createdUser.email,
         password: '',
@@ -489,10 +515,9 @@ describe('User E2E', () => {
       const response: SupertestResponse = await request(app.getHttpServer())
         .post('/users/login')
         .send(loginUserDto)
-        .expect(HttpStatus.UNAUTHORIZED);
+        .expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(UserErrors.USER_AUTHENTICATION_FAILED().code);
-      expect(response.body.message).toBe(UserErrors.USER_AUTHENTICATION_FAILED().message);
+      expectValidationError(response, 'passwordisNotEmpty');
     });
   });
 
@@ -547,7 +572,7 @@ describe('User E2E', () => {
       expect(response.body).toHaveProperty('lastname', updateUserDto.lastname);
       expect(response.body).not.toHaveProperty('password');
 
-      const updatedEntity: UserEntity = await userRepository.findOne({
+      const updatedEntity: UserEntity = await userRepository.findOneOrFail({
         where: { _id: new ObjectId(createdUser._id.toString()) },
       });
       expect(updatedEntity?.email).toBe(createdUser.email);
@@ -568,6 +593,29 @@ describe('User E2E', () => {
 
       expect(response.body.message).toContain('Entity not found');
     });
+
+    it("403 FORBIDDEN - should reject updating another user's account", async () => {
+      const updateUserDto: UpdateUserDto = {
+        lastname: 'Hijacked',
+        username: createdUser.username,
+        email: createdUser.email,
+        password: 'password123',
+      };
+
+      await updateUser(createdUser._id.toString(), updateUserDto, testToken).expect(HttpStatus.FORBIDDEN);
+
+      const unchangedEntity: UserEntity = await userRepository.findOneOrFail({
+        where: { _id: new ObjectId(createdUser._id.toString()) },
+      });
+      expect(unchangedEntity?.lastname).toBe(createdUser.lastname);
+    });
+
+    it('401 UNAUTHORIZED - should reject update without token', async () => {
+      await request(app.getHttpServer())
+        .put(`/users/user/${createdUser._id.toString()}`)
+        .send({ lastname: 'NoToken' })
+        .expect(HttpStatus.UNAUTHORIZED);
+    });
   });
 
   describe('PATCH /users/archive/:id', () => {
@@ -580,7 +628,7 @@ describe('User E2E', () => {
 
       await archiveUser(archiveId).expect(HttpStatus.OK);
 
-      const archivedUser: UserEntity = await userRepository.findOne({
+      const archivedUser: UserEntity = await userRepository.findOneOrFail({
         where: { _id: new ObjectId(archiveId) },
       });
       expect(archivedUser?.isDeleted).toBe(true);
@@ -590,6 +638,27 @@ describe('User E2E', () => {
       await archiveUser(nonExistentId.toString()).expect(HttpStatus.NOT_FOUND);
 
       expect(loggerErrorSpy).toHaveBeenCalledWith('User not found', expect.objectContaining({ id: nonExistentId }));
+    });
+
+    it("403 FORBIDDEN - should reject archiving another user's account", async () => {
+      const createdUser: UserEntity = await createTestUserEntity({
+        username: `archiveother${Date.now()}`,
+        email: `archiveother${Date.now()}@example.com`,
+      });
+      const archiveId: string = createdUser._id.toString();
+
+      await archiveUser(archiveId, testToken).expect(HttpStatus.FORBIDDEN);
+
+      const untouchedUser: UserEntity = await userRepository.findOneOrFail({
+        where: { _id: new ObjectId(archiveId) },
+      });
+      expect(untouchedUser?.isDeleted).toBe(false);
+    });
+
+    it('401 UNAUTHORIZED - should reject archiving without token', async () => {
+      await request(app.getHttpServer())
+        .patch(`/users/archive/${nonExistentId.toString()}`)
+        .expect(HttpStatus.UNAUTHORIZED);
     });
   });
 
@@ -603,14 +672,14 @@ describe('User E2E', () => {
 
       await archiveUser(unarchiveId).expect(HttpStatus.OK);
 
-      const archivedUser: UserEntity = await userRepository.findOne({
+      const archivedUser: UserEntity = await userRepository.findOneOrFail({
         where: { _id: new ObjectId(unarchiveId) },
       });
       expect(archivedUser?.isDeleted).toBe(true);
 
       await unarchiveUser(unarchiveId).expect(HttpStatus.OK);
 
-      const unarchivedUser: UserEntity = await userRepository.findOne({
+      const unarchivedUser: UserEntity = await userRepository.findOneOrFail({
         where: { _id: new ObjectId(unarchiveId) },
       });
       expect(unarchivedUser?.isDeleted).toBe(false);
@@ -620,6 +689,12 @@ describe('User E2E', () => {
       await unarchiveUser(nonExistentId.toString()).expect(HttpStatus.NOT_FOUND);
 
       expect(loggerErrorSpy).toHaveBeenCalledWith('User not found', expect.objectContaining({ id: nonExistentId }));
+    });
+
+    it('401 UNAUTHORIZED - should reject unarchiving without token', async () => {
+      await request(app.getHttpServer())
+        .patch(`/users/unarchive/${nonExistentId.toString()}`)
+        .expect(HttpStatus.UNAUTHORIZED);
     });
   });
 
@@ -639,7 +714,7 @@ describe('User E2E', () => {
 
       await request(app.getHttpServer()).post('/users/signup').send(createUserDto).expect(HttpStatus.CREATED);
 
-      createdUser = await userRepository.findOne({
+      createdUser = await userRepository.findOneOrFail({
         where: { username: createUserDto.username },
       });
     });
@@ -685,7 +760,7 @@ describe('User E2E', () => {
 
       await request(app.getHttpServer()).post('/users/signup').send(userData).expect(HttpStatus.CREATED);
 
-      createdUser = await userRepository.findOne({
+      createdUser = await userRepository.findOneOrFail({
         where: { username: userData.username },
       });
 
@@ -750,14 +825,10 @@ describe('User E2E', () => {
     });
 
     it('401 UNAUTHORIZED - should reject expired reset token', async () => {
-      const secret: string = configService.get<string>('auth.secret');
-      const expiredToken: string = jwt.sign(
-        {
-          email: createdUser.email,
-          username: createdUser.username,
-        },
-        secret,
-        { expiresIn: '-1s' }
+      const expiredToken: string = signTestToken(
+        configService,
+        { email: createdUser.email, username: createdUser.username },
+        '-1s'
       );
 
       const updateNewPasswordDto: UpdateNewPasswordDto = {
@@ -779,7 +850,7 @@ describe('User E2E', () => {
   });
 
   async function createTestUser(): Promise<void> {
-    const existingUser: UserEntity = await userRepository.findOne({ where: { email: 'test@maildrop.com' } });
+    const existingUser: UserEntity | null = await userRepository.findOne({ where: { email: 'test@maildrop.com' } });
     if (!existingUser) {
       const existingUser: UserEntity = new UserEntity({
         _id: id,
@@ -799,14 +870,7 @@ describe('User E2E', () => {
   }
 
   function generateTestToken(): string {
-    const payload: any = {
-      id: id,
-      username: 'test',
-      email: 'test@maildrop.com',
-      roles: ['admin'],
-    };
-    const secret: string = configService.get<string>('auth.secret');
-    return jwt.sign(payload, secret, { expiresIn: '1h' });
+    return signTestToken(configService, { id, username: 'test', email: 'test@maildrop.com', roles: ['admin'] });
   }
 
   async function resetTestData(): Promise<void> {
@@ -865,7 +929,7 @@ describe('User E2E', () => {
 
     await request(app.getHttpServer()).post('/users/signup').send(uniqueUserData).expect(HttpStatus.CREATED);
 
-    const createdUser: UserEntity = await userRepository.findOne({
+    const createdUser: UserEntity = await userRepository.findOneOrFail({
       where: { username: uniqueUserData.username },
     });
     expect(createdUser).toBeDefined();
@@ -884,15 +948,24 @@ describe('User E2E', () => {
     return request(app.getHttpServer()).get(`/users/username/${username}`).set('Authorization', `Bearer ${testToken}`);
   }
 
-  function updateUser(id: string, updateUserDto: UpdateUserDto) {
+  function expectValidationError(response: SupertestResponse, failedConstraint: string): void {
+    expect(response.body.message).toBe('Input data validation failed');
+    expect(response.body.errors).toHaveProperty(failedConstraint);
+  }
+
+  function generateTokenFor(userId: string): string {
+    return signTestToken(configService, { id: userId, username: 'owner', email: 'owner@example.com', roles: [] });
+  }
+
+  function updateUser(id: string, updateUserDto: UpdateUserDto, token: string = generateTokenFor(id)) {
     return request(app.getHttpServer())
       .put(`/users/user/${id}`)
-      .set('Authorization', `Bearer ${testToken}`)
+      .set('Authorization', `Bearer ${token}`)
       .send(updateUserDto);
   }
 
-  function archiveUser(id: string) {
-    return request(app.getHttpServer()).patch(`/users/archive/${id}`).set('Authorization', `Bearer ${testToken}`);
+  function archiveUser(id: string, token: string = generateTokenFor(id)) {
+    return request(app.getHttpServer()).patch(`/users/archive/${id}`).set('Authorization', `Bearer ${token}`);
   }
 
   function unarchiveUser(id: string) {

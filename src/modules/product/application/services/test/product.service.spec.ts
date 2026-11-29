@@ -59,15 +59,15 @@ describe('ProductService', () => {
       logQueryError: jest.fn(),
     } as unknown as jest.Mocked<Logger>;
 
+    const productConfig: ConfigProductModel = {
+      restrictedWords: ['replica', 'knockoff', 'counterfeit', 'imitation'],
+    };
     mockConfigService = {
-      get: jest.fn((key: string) => {
+      getOrThrow: jest.fn((key: string) => {
         if (key === 'product') {
-          const config: ConfigProductModel = {
-            restrictedWords: ['replica', 'knockoff', 'counterfeit', 'imitation'],
-          };
-          return config;
+          return productConfig;
         }
-        return null;
+        throw new Error(`Unexpected config key: ${key}`);
       }),
     } as unknown as jest.Mocked<ConfigService>;
 

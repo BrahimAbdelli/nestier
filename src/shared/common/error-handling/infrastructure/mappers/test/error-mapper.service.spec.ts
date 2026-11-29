@@ -298,10 +298,10 @@ describe('ErrorMapperService', () => {
       it('should include timestamp in unknown error response', () => {
         const errorUnknown: Error = new Error('Unknown error');
         const httpException: HttpException = service.mapToHttpException(errorUnknown);
-        const response: any = httpException.getResponse();
+        const response: Record<string, unknown> = httpException.getResponse() as Record<string, unknown>;
 
         expect(response.timestamp).toBeDefined();
-        expect(new Date(response.timestamp).getTime()).toBeGreaterThan(0);
+        expect(new Date(String(response.timestamp)).getTime()).toBeGreaterThan(0);
       });
     });
 
@@ -309,7 +309,7 @@ describe('ErrorMapperService', () => {
       it('should always include timestamp in response', () => {
         const errorEntityNotFound: EntityNotFoundDomainException = new EntityNotFoundDomainException();
         const httpException: HttpException = service.mapToHttpException(errorEntityNotFound);
-        const response: any = httpException.getResponse();
+        const response: Record<string, unknown> = httpException.getResponse() as Record<string, unknown>;
 
         expect(response.timestamp).toBeDefined();
         expect(typeof response.timestamp).toBe('string');
@@ -322,7 +322,7 @@ describe('ErrorMapperService', () => {
           status: HttpStatus.BAD_REQUEST,
         });
         const httpException: HttpException = service.mapToHttpException(errorApplication);
-        const response: any = httpException.getResponse();
+        const response: Record<string, unknown> = httpException.getResponse() as Record<string, unknown>;
 
         expect(response).toHaveProperty('message');
         expect(response).toHaveProperty('code');

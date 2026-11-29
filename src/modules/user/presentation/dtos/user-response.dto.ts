@@ -19,7 +19,7 @@ export class UserResponseDto {
   public email: string;
 
   @ApiProperty({ description: 'User roles', example: ['user', 'admin'] })
-  @AutoMap()
+  @AutoMap(() => [String])
   public roles: string[];
 
   @ApiProperty({ description: 'Reset password token', required: false })

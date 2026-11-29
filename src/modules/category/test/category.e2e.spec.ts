@@ -7,7 +7,8 @@ import { SearchResponseDto } from '@shared/common/search/dtos/search-response.dt
 import { ComparisonTypeEnum } from '@shared/common/search/enums/comparison.enum';
 import { ComparatorEnum } from '@shared/common/search/enums/comparator.enum';
 import { TestAppModule } from '@shared/common/test/test-app.module';
-import * as jwt from 'jsonwebtoken';
+import { ConfigService } from '@nestjs/config';
+import { signTestToken } from '@shared/common/test/test-token.factory';
 import { ObjectId } from 'mongodb';
 import request from 'supertest';
 import { Repository } from 'typeorm';
@@ -27,6 +28,7 @@ describe('Category E2E', () => {
   let app: INestApplication;
   let testToken: string;
   let logger: Logger;
+  let configService: ConfigService;
   let loggerErrorSpy: jest.SpyInstance;
   let loggerWarnSpy: jest.SpyInstance;
 
@@ -46,6 +48,7 @@ describe('Category E2E', () => {
     await app.init();
 
     logger = moduleFixture.get<Logger>(Logger);
+    configService = moduleFixture.get<ConfigService>(ConfigService);
 
     categoryRepository = moduleFixture.get<Repository<CategoryEntity>>(getRepositoryToken(CategoryEntity));
     userRepository = moduleFixture.get<Repository<UserEntity>>(getRepositoryToken(UserEntity));
@@ -121,6 +124,60 @@ describe('Category E2E', () => {
       ).toBe(true);
     });
 
+    it('200 OK - should search when the client sends no orders at all', async () => {
+      await postCategory(mockCategoryFactory({ name: 'Unordered Category', quantity: 7 }));
+
+      const response: SupertestResponse = await request(app.getHttpServer())
+        .get('/categories/search')
+        .set('Authorization', `Bearer ${testToken}`)
+        .send({
+          attributes: [{ key: 'name', value: 'Unordered', comparator: ComparatorEnum.LIKE }],
+          type: ComparisonTypeEnum.AND,
+          isPaginable: false,
+        })
+        .expect(HttpStatus.OK);
+
+      const names: string[] = response.body.data.map((category: CategoryDto) => category.name);
+      expect(names).toContain('Unordered Category');
+    });
+
+    it('200 OK - should treat regex characters in a LIKE value literally', async () => {
+      await postCategory(mockCategoryFactory({ name: 'C++ Books', quantity: 3 }));
+      await postCategory(mockCategoryFactory({ name: 'CCC Tools', quantity: 3 }));
+
+      const response: SupertestResponse = await request(app.getHttpServer())
+        .get('/categories/search')
+        .set('Authorization', `Bearer ${testToken}`)
+        .send({
+          attributes: [{ key: 'name', value: 'C++', comparator: ComparatorEnum.LIKE }],
+          type: ComparisonTypeEnum.AND,
+          isPaginable: false,
+        })
+        .expect(HttpStatus.OK);
+
+      const names: string[] = response.body.data.map((category: CategoryDto) => category.name);
+      expect(names).toEqual(['C++ Books']);
+    });
+
+    it('200 OK - should sort with a numeric direction (-1)', async () => {
+      await postCategory(mockCategoryFactory({ name: 'Sorted Low', quantity: 10 }));
+      await postCategory(mockCategoryFactory({ name: 'Sorted High', quantity: 90 }));
+
+      const response: SupertestResponse = await request(app.getHttpServer())
+        .get('/categories/search')
+        .set('Authorization', `Bearer ${testToken}`)
+        .send({
+          attributes: [{ key: 'name', value: 'Sorted', comparator: ComparatorEnum.LIKE }],
+          type: ComparisonTypeEnum.AND,
+          isPaginable: false,
+          orders: { quantity: -1 },
+        })
+        .expect(HttpStatus.OK);
+
+      const quantities: number[] = response.body.data.map((category: CategoryDto) => category.quantity);
+      expect(quantities).toEqual([90, 10]);
+    });
+
     it('200 OK - should search categories by quantity range', async () => {
       const testCategory: CreateCategoryDto = mockCategoryFactory({
         name: 'Quantity Test Category',
@@ -188,6 +245,16 @@ describe('Category E2E', () => {
   });
 
   describe('GET /categories/paginate', () => {
+    it('200 OK - should fall back to default pagination when take and skip are omitted', async () => {
+      const response: SupertestResponse = await request(app.getHttpServer())
+        .get('/categories/paginate')
+        .set('Authorization', `Bearer ${testToken}`)
+        .expect(HttpStatus.OK);
+
+      expect(response.body.count).toBe(4);
+      expect(response.body.data).toHaveLength(4);
+    });
+
     it('200 OK - should return paginated categories', async () => {
       const take: number = 2;
       const skip: number = 0;
@@ -330,9 +397,10 @@ describe('Category E2E', () => {
     });
 
     it('400 BAD REQUEST - should reject update with negative quantity', async () => {
+      const negativeQuantity: number = -5;
       const invalidUpdate: UpdateCategoryDto = {
         name: createdCategoryEntity.name,
-        quantity: -5,
+        quantity: negativeQuantity,
       };
 
       const response: SupertestResponse = await updateCategory(
@@ -340,8 +408,8 @@ describe('Category E2E', () => {
         invalidUpdate
       ).expect(HttpStatus.BAD_REQUEST);
 
-      expect(response.body.code).toBe(CategoryErrors.CATEGORY_QUANTITY_NEGATIVE(invalidUpdate.quantity).code);
-      expect(response.body.message).toBe(CategoryErrors.CATEGORY_QUANTITY_NEGATIVE(invalidUpdate.quantity).message);
+      expect(response.body.code).toBe(CategoryErrors.CATEGORY_QUANTITY_NEGATIVE(negativeQuantity).code);
+      expect(response.body.message).toBe(CategoryErrors.CATEGORY_QUANTITY_NEGATIVE(negativeQuantity).message);
     });
 
     it('200 OK - should handle partial updates', async () => {
@@ -353,7 +421,7 @@ describe('Category E2E', () => {
       ).expect(HttpStatus.OK);
 
       expect(response.body.name).toBe(updateCategoryDto.name);
-      const updatedEntity: CategoryEntity = await categoryRepository.findOne({
+      const updatedEntity: CategoryEntity = await categoryRepository.findOneOrFail({
         where: { _id: new ObjectId(createdCategoryEntity._id.toString()) },
       });
       expect(updatedEntity?.quantity).toBe(createdCategoryEntity.quantity);
@@ -372,7 +440,7 @@ describe('Category E2E', () => {
     it('200 OK - should archive a category', async () => {
       await archiveCategory(createdCategoryEntity._id.toString()).expect(HttpStatus.OK);
 
-      const archivedCategory: CategoryEntity = await categoryRepository.findOne({
+      const archivedCategory: CategoryEntity = await categoryRepository.findOneOrFail({
         where: { _id: new ObjectId(createdCategoryEntity._id.toString()) },
       });
       expect(archivedCategory?.isDeleted).toBe(true);
@@ -400,7 +468,7 @@ describe('Category E2E', () => {
     it('200 OK - should unarchive a category', async () => {
       await unarchiveCategory(createdCategoryEntity._id.toString()).expect(HttpStatus.OK);
 
-      const unarchivedCategory: CategoryEntity = await categoryRepository.findOne({
+      const unarchivedCategory: CategoryEntity = await categoryRepository.findOneOrFail({
         where: { _id: new ObjectId(createdCategoryEntity._id.toString()) },
       });
       expect(unarchivedCategory?.isDeleted).toBe(false);
@@ -427,7 +495,7 @@ describe('Category E2E', () => {
     it('200 OK - should delete a category', async () => {
       await deleteCategory(createdCategoryEntity._id.toString()).expect(HttpStatus.OK);
 
-      const deletedCategory: CategoryEntity = await categoryRepository.findOne({
+      const deletedCategory: CategoryEntity | null = await categoryRepository.findOne({
         where: { _id: new ObjectId(createdCategoryEntity._id.toString()) },
       });
       expect(deletedCategory).toBeNull();
@@ -481,7 +549,7 @@ describe('Category E2E', () => {
   });
 
   async function createTestUser(): Promise<void> {
-    const existingUser: UserEntity = await userRepository.findOne({ where: { email: 'test@maildrop.com' } });
+    const existingUser: UserEntity | null = await userRepository.findOne({ where: { email: 'test@maildrop.com' } });
     if (!existingUser) {
       const testUser: UserEntity = new UserEntity({
         _id: testUserId,
@@ -501,13 +569,7 @@ describe('Category E2E', () => {
   }
 
   function generateTestToken(): string {
-    const payload: any = {
-      id: testUserId,
-      username: 'test',
-      email: 'test@maildrop.com',
-    };
-    const secret: string = 'secret-key-for-tests';
-    return jwt.sign(payload, secret, { expiresIn: '1h' });
+    return signTestToken(configService, { id: testUserId, username: 'test', email: 'test@maildrop.com' });
   }
 
   async function resetTestData(): Promise<void> {
@@ -536,7 +598,7 @@ describe('Category E2E', () => {
       .send(categoryData)
       .expect(HttpStatus.CREATED);
 
-    const createdCategoryEntity: CategoryEntity = await categoryRepository.findOne({
+    const createdCategoryEntity: CategoryEntity = await categoryRepository.findOneOrFail({
       where: { name: categoryData.name },
     });
     expect(createdCategoryEntity).toBeDefined();

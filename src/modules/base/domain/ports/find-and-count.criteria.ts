@@ -1,9 +1,11 @@
+import { OrderDirection } from '@shared/common/search/enums/order.enum';
+
 export class FindAndCountCriteria {
   public take?: number;
 
   public skip?: number;
 
-  public order?: Record<string, string>;
+  public order?: Record<string, OrderDirection>;
 
   public onlyNotDeleted?: boolean;
 
