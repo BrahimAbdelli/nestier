@@ -85,7 +85,8 @@ export class UserModule implements NestModule {
         { path: 'users', method: RequestMethod.GET },
         { path: 'users/{*path}', method: RequestMethod.GET },
         { path: 'users/{*path}', method: RequestMethod.DELETE },
-        { path: 'users/{*path}', method: RequestMethod.PUT }
+        { path: 'users/{*path}', method: RequestMethod.PUT },
+        { path: 'users/{*path}', method: RequestMethod.PATCH }
       );
   }
   static readonly entities: EntityClassOrSchema[] = [UserEntity];

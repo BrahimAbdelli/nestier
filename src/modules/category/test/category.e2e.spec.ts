@@ -7,7 +7,8 @@ import { SearchResponseDto } from '@shared/common/search/dtos/search-response.dt
 import { ComparisonTypeEnum } from '@shared/common/search/enums/comparison.enum';
 import { ComparatorEnum } from '@shared/common/search/enums/comparator.enum';
 import { TestAppModule } from '@shared/common/test/test-app.module';
-import * as jwt from 'jsonwebtoken';
+import { ConfigService } from '@nestjs/config';
+import { signTestToken } from '@shared/common/test/test-token.factory';
 import { ObjectId } from 'mongodb';
 import request from 'supertest';
 import { Repository } from 'typeorm';
@@ -27,6 +28,7 @@ describe('Category E2E', () => {
   let app: INestApplication;
   let testToken: string;
   let logger: Logger;
+  let configService: ConfigService;
   let loggerErrorSpy: jest.SpyInstance;
   let loggerWarnSpy: jest.SpyInstance;
 
@@ -46,6 +48,7 @@ describe('Category E2E', () => {
     await app.init();
 
     logger = moduleFixture.get<Logger>(Logger);
+    configService = moduleFixture.get<ConfigService>(ConfigService);
 
     categoryRepository = moduleFixture.get<Repository<CategoryEntity>>(getRepositoryToken(CategoryEntity));
     userRepository = moduleFixture.get<Repository<UserEntity>>(getRepositoryToken(UserEntity));
@@ -501,13 +504,7 @@ describe('Category E2E', () => {
   }
 
   function generateTestToken(): string {
-    const payload: any = {
-      id: testUserId,
-      username: 'test',
-      email: 'test@maildrop.com',
-    };
-    const secret: string = 'secret-key-for-tests';
-    return jwt.sign(payload, secret, { expiresIn: '1h' });
+    return signTestToken(configService, { id: testUserId, username: 'test', email: 'test@maildrop.com' });
   }
 
   async function resetTestData(): Promise<void> {

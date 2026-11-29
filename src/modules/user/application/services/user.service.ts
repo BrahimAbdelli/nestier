@@ -55,6 +55,7 @@ export class UserService extends BaseService<User> {
 
   // Enhanced update method with business logic
   public async update(domain: User): Promise<User> {
+    this.assertIsAccountOwner(domain._id.toString());
     // Apply domain validation and business rules
     domain.validate();
     domain.applyBusinessRules();
@@ -124,6 +125,7 @@ export class UserService extends BaseService<User> {
   }
 
   public async archive(id: ObjectId): Promise<void> {
+    this.assertIsAccountOwner(id.toHexString());
     const user: User = await this.userRepository.findOneById(id.toHexString());
     if (!user) {
       this.logger.error('User not found', { id });
@@ -218,5 +220,13 @@ export class UserService extends BaseService<User> {
       .build();
 
     await this.sendPasswordResetEmailUseCase.execute(request);
+  }
+
+  private assertIsAccountOwner(userId: string): void {
+    const currentUserId: string | undefined = this.request.user?._id?.toString();
+    if (currentUserId !== userId) {
+      this.logger.warn('User tried to modify another account', { currentUserId, userId });
+      throw new ApplicationException(UserErrors.USER_NOT_ACCOUNT_OWNER(userId));
+    }
   }
 }

@@ -16,13 +16,17 @@
 - Middleware wildcard routes use the path-to-regexp 8 syntax (`users/{*path}`), removing `LegacyRouteConverter` warnings
 - `@AutoMap(() => [String])` on `roles` so AutoMapper maps the array instead of skipping it
 
+### Security
+- `PUT /users/user/:id` and `PATCH /users/archive/:id`: users can only modify their own account (403 `USER_NOT_ACCOUNT_OWNER` otherwise)
+- `PATCH /users/archive/:id` and `PATCH /users/unarchive/:id` now require authentication (were reachable without a token)
+
 ### Fixed (pre-existing)
 - `npm run build` emitted nothing after `prebuild` wiped `dist/` (stale root `tsconfig.build.tsbuildinfo`); build info now lives in `dist/` and `*.tsbuildinfo` is git-ignored
 - `node dist/main` crashed with `compression is not a function`: default imports for `compression` and `serve-favicon`
 
 ### Verified
 - Unit tests: 127/127
-- E2E tests: 85/85
+- E2E tests: 90/90
 - `npm run build` emits the full `dist/`; `node dist/main` boots on Node 22.14 (Swagger `/docs` 200, routes + auth middleware OK)
 - ESLint: 0 errors (109 warnings, unchanged); Prettier check clean
 

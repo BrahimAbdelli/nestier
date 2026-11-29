@@ -11,6 +11,15 @@ export class UserErrors {
     };
   }
 
+  public static USER_NOT_ACCOUNT_OWNER(userId: string): ApplicationError {
+    return {
+      code: 'USER_NOT_ACCOUNT_OWNER',
+      status: HttpStatus.FORBIDDEN,
+      message: 'You can only modify your own account.',
+      metadata: userId,
+    };
+  }
+
   public static USER_USERNAME_REQUIRED(): ApplicationError {
     return {
       code: 'USER_USERNAME_REQUIRED',

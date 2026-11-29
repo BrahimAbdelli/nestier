@@ -9,7 +9,7 @@ import { ComparisonTypeEnum } from '@shared/common/search/enums/comparison.enum'
 import { ComparatorEnum } from '@shared/common/search/enums/comparator.enum';
 import { OrderEnum } from '@shared/common/search/enums/order.enum';
 import { TestAppModule } from '@shared/common/test/test-app.module';
-import * as jwt from 'jsonwebtoken';
+import { signTestToken } from '@shared/common/test/test-token.factory';
 import { ObjectId } from 'mongodb';
 import request from 'supertest';
 import { Repository } from 'typeorm';
@@ -536,13 +536,7 @@ describe('Product E2E', () => {
   }
 
   function generateTestToken(): string {
-    const payload: { id: string; username: string; email: string } = {
-      id: testUserId,
-      username: 'test',
-      email: 'test@maildrop.com',
-    };
-    const secret: string = configService.get<string>('auth.secret');
-    return jwt.sign(payload, secret, { expiresIn: '1h' });
+    return signTestToken(configService, { id: testUserId, username: 'test', email: 'test@maildrop.com' });
   }
 
   async function resetTestData(): Promise<void> {

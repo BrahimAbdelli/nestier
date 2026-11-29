@@ -3,6 +3,7 @@ import {
   ApiBadRequestResponse,
   ApiBody,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -117,6 +118,8 @@ export class UserController {
   @ApiParam({ name: 'id', description: 'User ObjectId' })
   @ApiBody({ type: UpdateUserDto })
   @ApiOkResponse({ description: 'User updated', type: UserDto })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
+  @ApiForbiddenResponse({ description: 'Users can only update their own account' })
   public async update(
     @Param(new ValidateObjectIdPipe('User')) id: ObjectId,
     @Body() userData: UpdateUserDto
@@ -131,6 +134,8 @@ export class UserController {
   @ApiOperation({ summary: 'Archive (soft delete) a user' })
   @ApiParam({ name: 'id', description: 'User ObjectId' })
   @ApiOkResponse({ description: 'User archived successfully' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
+  @ApiForbiddenResponse({ description: 'Users can only archive their own account' })
   public async archive(@Param(new ValidateObjectIdPipe('User')) id: ObjectId): Promise<void> {
     await this.userService.archive(id);
   }
@@ -139,6 +144,7 @@ export class UserController {
   @ApiOperation({ summary: 'Unarchive a user' })
   @ApiParam({ name: 'id', description: 'User ObjectId' })
   @ApiOkResponse({ description: 'User unarchived successfully' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
   public async unarchive(@Param(new ValidateObjectIdPipe('User')) id: ObjectId): Promise<void> {
     await this.userService.unarchive(id);
   }
